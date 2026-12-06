@@ -86,6 +86,17 @@ def test_hosted_agents_complete_transaction_and_recover():
             assert (await runtime.get(db, buyer, recovering["id"]))["status"] == "queued"
             await runtime.run_once(db, None, Provider(buyer_output))
             assert (await runtime.get(db, buyer, recovering["id"]))["status"] == "completed"
+            malformed = await runtime.enqueue(db, buyer, buyer_agent,
+                                              RunInput(prompt="Malformed plan"), "malformed")
+            await runtime.run_once(db, None, Provider({"title": "missing fields"}))
+            assert (await runtime.get(db, buyer, malformed["id"]))["error_code"] == "PLAN_INVALID"
+            await runtime.configure(db, buyer, buyer_agent, ConfigurationInput(
+                provider="groq", model="test", instructions="Respond in JSON",
+                max_cost_usd="0.000001"))
+            costly = await runtime.enqueue(db, buyer, buyer_agent,
+                                           RunInput(prompt="Cost limit"), "cost")
+            await runtime.run_once(db, None, Provider(buyer_output))
+            assert (await runtime.get(db, buyer, costly["id"]))["error_code"] == "COST_LIMIT_EXCEEDED"
         finally:
             await tx.rollback()
             await conn.close()

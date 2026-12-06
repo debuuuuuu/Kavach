@@ -1,7 +1,5 @@
 # Kavach V1 Backend Commerce Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Deliver a durable, tenant-isolated buyer-to-supplier commerce workflow for dashboard users, hosted agents, and external MCP agents.
 
 **Architecture:** Extend the existing FastAPI modular monolith and Supabase PostgreSQL schema. REST and MCP adapters call the same domain services, which enforce role, scope, state, policy, and tenant checks inside database transactions. A transactional outbox carries commercial messages; hosted agents call only those services through controlled tools.
