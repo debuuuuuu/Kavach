@@ -9,15 +9,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterSelect, SearchInput } from "@/components/shared/filters";
-import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
+import { AuthRequiredNotice, EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { BusinessCard } from "./business-card";
 import { BusinessDetailSheet } from "./business-detail-sheet";
 import { BusinessForm } from "./business-form";
 import { businessesApi, errorMessage } from "@/lib/api";
+import { canReadResource } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
 import { useDebounced } from "@/lib/hooks/use-debounced";
-import { getSession } from "@/lib/session";
+import { openSessionDialog, useSession } from "@/lib/session";
 import { humanize } from "@/lib/format";
 import type { Business } from "@/lib/schemas";
 
@@ -42,7 +43,9 @@ function MyBusinessCard({ business, onEdit }: { business: Business; onEdit: () =
 }
 
 export function NetworkView() {
-  const me = getSession().businessId;
+  const session = useSession();
+  const me = session.businessId;
+  const canRead = canReadResource("/businesses", session.accessToken);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [location, setLocation] = useState("");
@@ -52,8 +55,8 @@ export function NetworkView() {
   const [editOpen, setEditOpen] = useState(false);
   const [selected, setSelected] = useState<Business | null>(null);
 
-  const profile = useApi(() => businessesApi.get(me), [me]);
-  const list = useApi(() => businessesApi.list({ q: dq, category, location: dl, limit: 50 }), [dq, category, dl]);
+  const profile = useApi(() => businessesApi.get(me), [me], { enabled: canRead });
+  const list = useApi(() => businessesApi.list({ q: dq, category, location: dl, limit: 50 }), [dq, category, dl], { enabled: canRead });
 
   const register = async (data: Parameters<typeof businessesApi.create>[0]) => {
     try {
@@ -83,27 +86,33 @@ export function NetworkView() {
       <PageHeader
         title="Business Network"
         description="Manage your business profile and discover suppliers and buyers on the Kavach network."
-        actions={<Button onClick={() => setRegisterOpen(true)} data-testid="register-business-btn"><Plus /> Register business</Button>}
+        actions={<Button onClick={() => (canRead ? setRegisterOpen(true) : openSessionDialog())} data-testid="register-business-btn"><Plus /> Register business</Button>}
       />
 
-      {profile.data && <MyBusinessCard business={profile.data} onEdit={() => setEditOpen(true)} />}
+      {!canRead ? (
+        <AuthRequiredNotice area="Business Network" />
+      ) : (
+        <>
+          {profile.data && <MyBusinessCard business={profile.data} onEdit={() => setEditOpen(true)} />}
 
-      <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <SearchInput value={q} onChange={setQ} placeholder="Search businesses, capabilities…" testId="network-search-input" className="sm:max-w-sm sm:flex-1" />
-        <FilterSelect value={category} onChange={setCategory} options={CATEGORIES} allLabel="All categories" testId="network-category-filter" />
-        <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" className="sm:w-40" data-testid="network-location-filter" />
-        <p className="text-xs text-slate-500 sm:ml-auto" data-testid="network-result-count">{list.data ? `${list.data.total} businesses` : ""}</p>
-      </div>
-
-      <div className="mt-4">
-        {list.loading && !list.data ? <Card><ListSkeleton rows={4} /></Card> : list.error ? <Card><ErrorState message={list.error} onRetry={list.refetch} /></Card> : !list.data?.items.length ? (
-          <Card><EmptyState title="No businesses match" description="Try a different search or clear the filters." testId="network-empty" /></Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="business-grid">
-            {list.data.items.map((b, i) => <BusinessCard key={b.id} business={b} index={i} isMe={b.id === me} onOpen={() => setSelected(b)} />)}
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <SearchInput value={q} onChange={setQ} placeholder="Search businesses, capabilities…" testId="network-search-input" className="sm:max-w-sm sm:flex-1" />
+            <FilterSelect value={category} onChange={setCategory} options={CATEGORIES} allLabel="All categories" testId="network-category-filter" />
+            <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" className="sm:w-40" data-testid="network-location-filter" />
+            <p className="text-xs text-slate-500 sm:ml-auto" data-testid="network-result-count">{list.data ? `${list.data.total} businesses` : ""}</p>
           </div>
-        )}
-      </div>
+
+          <div className="mt-4">
+            {list.loading && !list.data ? <Card><ListSkeleton rows={4} /></Card> : list.error ? <Card><ErrorState message={list.error} onRetry={list.refetch} /></Card> : !list.data?.items.length ? (
+              <Card><EmptyState title="No businesses match" description="Try a different search or clear the filters." testId="network-empty" /></Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="business-grid">
+                {list.data.items.map((b, i) => <BusinessCard key={b.id} business={b} index={i} isMe={b.id === me} onOpen={() => setSelected(b)} />)}
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       <Dialog open={registerOpen} onOpenChange={setRegisterOpen}>
         <DialogContent className="max-w-xl" data-testid="register-business-dialog">

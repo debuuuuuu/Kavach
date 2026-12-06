@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { KeyRound, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { anyMocked, config } from "@/lib/config";
+import { anyMocked, canReadResource, config } from "@/lib/config";
 import { businessesApi, healthApi } from "@/lib/api";
 import { useApi } from "@/lib/hooks/use-api";
-import { getSession } from "@/lib/session";
+import { openSessionDialog, useSession } from "@/lib/session";
 import { NAV_ITEMS, isActive } from "./nav-config";
+import { SessionDialog } from "./session-dialog";
 import { SidebarBrand, SidebarFooter, SidebarNav } from "./sidebar";
 
 function HealthIndicator() {
@@ -34,8 +35,10 @@ export function Topbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const current = NAV_ITEMS.find((i) => isActive(pathname, i.href));
-  const businessId = getSession().businessId;
-  const biz = useApi(() => businessesApi.get(businessId), [businessId]);
+  const session = useSession();
+  const businessId = session.businessId;
+  const canReadBiz = canReadResource(`/businesses/${businessId}`, session.accessToken);
+  const biz = useApi(() => businessesApi.get(businessId), [businessId], { enabled: canReadBiz });
   const bizName = biz.data?.name ?? "Kavach Demo";
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-paper/85 px-4 backdrop-blur-md sm:px-6" data-testid="app-topbar">
@@ -47,7 +50,7 @@ export function Topbar() {
         <span className="hidden text-slate-700 sm:inline">/</span>
         <span className="truncate font-medium text-slate-100" data-testid="topbar-page-title">{current?.label ?? "Kavach"}</span>
       </div>
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {anyMocked() && (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -62,6 +65,16 @@ export function Topbar() {
             </TooltipContent>
           </Tooltip>
         )}
+        <Button
+          variant={session.accessToken ? "ghost" : "secondary"}
+          size="sm"
+          onClick={openSessionDialog}
+          data-testid="session-trigger-btn"
+          className="h-7 px-2.5 text-xs"
+        >
+          <KeyRound className="h-3.5 w-3.5" />
+          <span>{session.accessToken ? "Session" : "Sign in"}</span>
+        </Button>
         <HealthIndicator />
       </div>
       <Sheet open={open} onOpenChange={setOpen}>
@@ -74,6 +87,7 @@ export function Topbar() {
           <SidebarFooter />
         </SheetContent>
       </Sheet>
+      <SessionDialog />
     </header>
   );
 }

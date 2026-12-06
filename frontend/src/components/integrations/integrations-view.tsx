@@ -9,15 +9,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FadeIn, PageHeader } from "@/components/shared/page-header";
 import { CodeBlock, CopyButton } from "@/components/shared/copy";
-import { ErrorState, ListSkeleton } from "@/components/shared/states";
+import { AuthRequiredNotice, ErrorState, ListSkeleton } from "@/components/shared/states";
 import { ApiKeyTable } from "./api-key-table";
 import { CreateKeyDialog } from "./create-key-dialog";
 import { SecretRevealDialog } from "./secret-reveal-dialog";
 import { apiKeysApi, errorMessage } from "@/lib/api";
-import { config } from "@/lib/config";
+import { canReadResource, config } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
 import { MCP_TOOLS, mcpSnippet, type SnippetId } from "@/lib/mcp";
-import { getSession } from "@/lib/session";
+import { openSessionDialog, useSession } from "@/lib/session";
 import type { ApiKey, ApiKeyCreate, ApiKeyCreated } from "@/lib/schemas";
 
 const SNIPPETS: { id: SnippetId; label: string }[] = [
@@ -53,8 +53,10 @@ function EndpointCard() {
 }
 
 export function IntegrationsView() {
-  const businessId = getSession().businessId;
-  const keys = useApi(() => apiKeysApi.list(businessId), [businessId]);
+  const session = useSession();
+  const businessId = session.businessId;
+  const canReadKeys = canReadResource(`/businesses/${businessId}/api-keys`, session.accessToken);
+  const keys = useApi(() => apiKeysApi.list(businessId), [businessId], { enabled: canReadKeys });
   const [createOpen, setCreateOpen] = useState(false);
   const [created, setCreated] = useState<ApiKeyCreated | null>(null);
   const endpoint = config.mcpEndpoint || "https://<your-kavach-host>/mcp";
@@ -85,7 +87,7 @@ export function IntegrationsView() {
       <PageHeader
         title="Agent Integrations"
         description="Bring your own agent: connect Claude, custom Python or TypeScript agents to Kavach over MCP with scoped, revocable keys."
-        actions={<Button onClick={() => setCreateOpen(true)} data-testid="create-key-btn"><Plus /> Create API key</Button>}
+        actions={<Button onClick={() => (canReadKeys ? setCreateOpen(true) : openSessionDialog())} data-testid="create-key-btn"><Plus /> Create API key</Button>}
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -114,7 +116,7 @@ export function IntegrationsView() {
               <CardDescription>Scoped credentials for this business · plaintext is never stored</CardDescription>
             </div>
           </CardHeader>
-          {keys.loading && !keys.data ? <ListSkeleton rows={3} /> : keys.error ? <ErrorState message={keys.error} onRetry={keys.refetch} /> : (
+          {!canReadKeys ? <AuthRequiredNotice area="API Key management" compact /> : keys.loading && !keys.data ? <ListSkeleton rows={3} /> : keys.error ? <ErrorState message={keys.error} onRetry={keys.refetch} /> : (
             <ApiKeyTable keys={keys.data?.items ?? []} onRevoke={revoke} onCreate={() => setCreateOpen(true)} />
           )}
         </Card>

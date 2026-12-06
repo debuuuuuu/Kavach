@@ -9,9 +9,10 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/shared/states";
 import { agentsApi, errorMessage, quotationsApi, QuotationSubmitSchema } from "@/lib/api";
+import { canReadResource } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
 import { validate, type FieldErrors } from "@/lib/forms";
-import { getSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import type { Rfq } from "@/lib/schemas";
 
 const toLocal = (iso: string) => {
@@ -20,8 +21,14 @@ const toLocal = (iso: string) => {
 };
 
 export function SubmitQuotationDialog({ rfq, open, onOpenChange, onDone }: { rfq: Rfq; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
-  const me = getSession().businessId;
-  const agents = useApi(() => (open ? agentsApi.list({ business_id: me }) : Promise.resolve(null)), [open, me]);
+  const session = useSession();
+  const me = session.businessId;
+  const canRead = canReadResource("/agents", session.accessToken);
+  const agents = useApi(
+    () => (open ? agentsApi.list({ business_id: me }) : Promise.resolve(null)),
+    [open, me],
+    { enabled: open && canRead },
+  );
   const item = rfq.items[0];
   const [agentId, setAgentId] = useState("");
   const [unitPrice, setUnitPrice] = useState("");

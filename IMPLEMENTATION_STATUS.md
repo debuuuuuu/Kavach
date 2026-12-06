@@ -97,6 +97,6 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 ### Next Frontend Tasks (Emergent / Integration)
 1. *(Done)* Configured ESLint (`yarn lint`), resolved `next/font/google` (`Newsreader`) via `@fontsource/*`, configured hybrid demo mocks + Supabase Auth session QA, and verified production `next build` + responsive browser QA.
-2. Add user-facing login UI (Supabase Auth sign-in/sign-out) so non-CLI users do not need `localStorage["kavach.session"]` seeded manually.
+2. *(Done)* Added `SessionDialog` (Supabase email/password sign-in/up + Session JWT input + workspace switch + sign-out), `AuthRequiredNotice`, and auth-gated live queries (`useSession` + `enabled`) so unauthenticated browser loads produce zero `401` console errors.
 3. Flip `NEXT_PUBLIC_USE_MOCKS=false` module-by-module once Codex ships backend endpoints for RFQs, quotations, approvals, purchase orders, policies, and audit logs.
 4. Validate Claude Desktop (over HTTPS with `MCP_PUBLIC_URL`) and Cursor MCP client configurations documented in `docs/MCP_CONNECTION.md`.

@@ -13,21 +13,25 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { AuditFeed } from "@/components/audit/audit-feed";
 import { RfqForm } from "@/components/procurement/rfq-form";
 import { agentsApi, approvalsApi, auditApi, businessesApi, purchaseOrdersApi, rfqsApi } from "@/lib/api";
+import { canReadResource } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
-import { getSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import { formatMoney, timeAgo } from "@/lib/format";
 
 const INACTIVE_RFQ = ["draft", "awarded", "closed", "cancelled"];
 
 export function DashboardView() {
   const router = useRouter();
-  const me = getSession().businessId;
-  const biz = useApi(() => businessesApi.get(me), [me]);
-  const rfqs = useApi(() => rfqsApi.list("outbound"), []);
-  const approvals = useApi(() => approvalsApi.list("pending"), []);
-  const agents = useApi(() => agentsApi.list({ status: "active" }), []);
-  const pos = useApi(() => purchaseOrdersApi.list(), []);
-  const audit = useApi(() => auditApi.list({ limit: 7 }), []);
+  const session = useSession();
+  const me = session.businessId;
+  const canReadBiz = canReadResource(`/businesses/${me}`, session.accessToken);
+  const canReadAgents = canReadResource("/agents", session.accessToken);
+  const biz = useApi(() => businessesApi.get(me), [me], { enabled: canReadBiz });
+  const rfqs = useApi(() => rfqsApi.list("outbound"), [me]);
+  const approvals = useApi(() => approvalsApi.list("pending"), [me]);
+  const agents = useApi(() => agentsApi.list({ status: "active" }), [me], { enabled: canReadAgents });
+  const pos = useApi(() => purchaseOrdersApi.list(), [me]);
+  const audit = useApi(() => auditApi.list({ limit: 7 }), [me]);
 
   const activeRfqs = rfqs.data?.items.filter((r) => !INACTIVE_RFQ.includes(r.status)) ?? [];
   const businessLabel = biz.data ? `${biz.data.name} · ${biz.data.location}` : undefined;

@@ -8,13 +8,20 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListSkeleton, FieldError } from "@/components/shared/states";
 import { businessesApi, errorMessage, rfqsApi } from "@/lib/api";
+import { canReadResource } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
-import { getSession } from "@/lib/session";
+import { useSession } from "@/lib/session";
 import type { Rfq } from "@/lib/schemas";
 
 export function SendRfqDialog({ rfq, open, onOpenChange, onSent }: { rfq: Rfq; open: boolean; onOpenChange: (o: boolean) => void; onSent: (rfq: Rfq) => void }) {
-  const me = getSession().businessId;
-  const suppliers = useApi(() => (open ? businessesApi.list({ category: rfq.category, limit: 50 }) : Promise.resolve(null)), [open, rfq.category]);
+  const session = useSession();
+  const me = session.businessId;
+  const canRead = canReadResource("/businesses", session.accessToken);
+  const suppliers = useApi(
+    () => (open ? businessesApi.list({ category: rfq.category, limit: 50 }) : Promise.resolve(null)),
+    [open, rfq.category],
+    { enabled: open && canRead },
+  );
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);

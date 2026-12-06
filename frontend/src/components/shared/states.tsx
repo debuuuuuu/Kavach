@@ -1,9 +1,36 @@
 "use client";
 
-import { AlertTriangle, FlaskConical, Inbox, RotateCw } from "lucide-react";
+import { AlertTriangle, FlaskConical, Inbox, KeyRound, RotateCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { openSessionDialog } from "@/lib/session";
+
+export function AuthRequiredNotice({ area, compact }: { area: string; compact?: boolean }) {
+  return (
+    <div
+      className={compact
+        ? "flex flex-col items-start justify-between gap-3 px-6 py-6 sm:flex-row sm:items-center"
+        : "flex flex-col items-start justify-between gap-4 rounded-2xl border border-border bg-white px-5 py-5 shadow-card sm:flex-row sm:items-center"}
+      data-testid="auth-required-notice"
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-paper text-ink">
+          <KeyRound className="h-4 w-4" />
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-ink">Sign in to connect {area}</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Live Supabase endpoints require a dashboard session token in your browser. Simulated procurement remains available.
+          </p>
+        </div>
+      </div>
+      <Button size="sm" onClick={openSessionDialog} data-testid="auth-notice-signin-btn">
+        Sign in
+      </Button>
+    </div>
+  );
+}
 
 export function SimulatedNotice({ area }: { area: string }) {
   return (

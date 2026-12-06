@@ -9,21 +9,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterSelect, SearchInput, SegmentedControl } from "@/components/shared/filters";
-import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
+import { AuthRequiredNotice, EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { AgentDetailSheet } from "./agent-detail-sheet";
 import { RegisterAgentDialog } from "./register-agent-dialog";
 import { agentsApi, businessesApi, errorMessage } from "@/lib/api";
+import { canReadResource } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
 import { useDebounced } from "@/lib/hooks/use-debounced";
-import { getSession } from "@/lib/session";
+import { openSessionDialog, useSession } from "@/lib/session";
 import { humanize } from "@/lib/format";
 import type { Agent, AgentCreate } from "@/lib/schemas";
 
 type RoleFilter = "all" | "buyer" | "supplier" | "hybrid";
 
 export function AgentsView() {
-  const me = getSession().businessId;
+  const session = useSession();
+  const me = session.businessId;
+  const canRead = canReadResource("/agents", session.accessToken);
+  const canReadBiz = canReadResource("/businesses", session.accessToken);
   const [q, setQ] = useState("");
   const [role, setRole] = useState<RoleFilter>("all");
   const [status, setStatus] = useState("");
@@ -32,8 +36,8 @@ export function AgentsView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dq = useDebounced(q);
 
-  const agents = useApi(() => agentsApi.list({ q: dq, role: role === "all" ? undefined : role, status, business_id: mine ? me : undefined }), [dq, role, status, mine]);
-  const businesses = useApi(() => businessesApi.list({ limit: 100 }), []);
+  const agents = useApi(() => agentsApi.list({ q: dq, role: role === "all" ? undefined : role, status, business_id: mine ? me : undefined }), [dq, role, status, mine, me], { enabled: canRead });
+  const businesses = useApi(() => businessesApi.list({ limit: 100 }), [], { enabled: canReadBiz });
   const bizName = useMemo(() => new Map(businesses.data?.items.map((b) => [b.id, b.name]) ?? []), [businesses.data]);
   const selected = agents.data?.items.find((a) => a.id === selectedId) ?? null;
 
@@ -64,10 +68,14 @@ export function AgentsView() {
       <PageHeader
         title="Agent Registry"
         description="Hosted and external MCP agents registered as discoverable business representatives."
-        actions={<Button onClick={() => setRegisterOpen(true)} data-testid="register-agent-btn"><Plus /> Register agent</Button>}
+        actions={<Button onClick={() => (canRead ? setRegisterOpen(true) : openSessionDialog())} data-testid="register-agent-btn"><Plus /> Register agent</Button>}
       />
 
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+      {!canRead ? (
+        <AuthRequiredNotice area="Agent Registry" />
+      ) : (
+        <>
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <SearchInput value={q} onChange={setQ} placeholder="Search agents…" testId="agent-search-input" className="lg:max-w-xs lg:flex-1" />
         <SegmentedControl value={role} onChange={setRole} testId="agent-role-filter" options={[{ value: "all", label: "All" }, { value: "buyer", label: "Buyer" }, { value: "supplier", label: "Supplier" }, { value: "hybrid", label: "Hybrid" }]} />
         <FilterSelect value={status} onChange={setStatus} allLabel="Any status" testId="agent-status-filter" options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} />
@@ -120,6 +128,8 @@ export function AgentsView() {
         )}
       </Card>
       <p className="mt-2 text-xs text-slate-500" data-testid="agents-count">{agents.data ? `${agents.data.total} agents · ${humanize(role)} roles` : ""}</p>
+        </>
+      )}
 
       <RegisterAgentDialog open={registerOpen} onOpenChange={setRegisterOpen} onSubmit={register} />
       <AgentDetailSheet agent={selected} businessName={selected ? bizName.get(selected.business_id) : undefined} isMine={selected?.business_id === me} onClose={() => setSelectedId(null)} onToggle={toggle} />
