@@ -1,10 +1,14 @@
 # Kavach — Implementation Status
 
-> **Last Updated:** 2026-12-06  
+> **Last Updated:** 2026-12-07 (backend branch update; historical tracker below retained)
 > **Repository:** `https://github.com/debuuuuuu/Kavach` (integration branch: `integration/docker-dev`)  
 > **Maintainer:** Antigravity (Architecture, Integration, Verification, Status)
 
 This file tracks **verified** implementation progress only. Do not mark any item as complete until code exists, passes checks, and has been verified end-to-end.
+
+## Backend V1 branch update
+
+Branch `backend-v1-commerce` now contains migrations `0002`–`0006`, membership/RBAC and invitations, catalog and policy versions, transactional message outbox, RFQ through human-approved PO services, append-only audit queries, durable hosted buyer/supplier runs, and 12 OAuth-protected MCP tools. The local Supabase PostgreSQL migrations were applied and the branch test suite passed **31 tests** on 2026-12-07, including live buyer-to-supplier order and hosted-agent integration tests. MCP tests use the official Python client with a local signed test issuer. REST and MCP contracts are in `docs/api-contract.md`. The legacy status rows below describe the prior integration baseline; production deployment, external authorization-server setup, and Antigravity release review are still pending.
 
 ---
 

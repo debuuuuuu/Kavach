@@ -1,9 +1,19 @@
 # Kavach — Architecture & Ownership Specification
 
-> **Status:** Initial architecture baseline (no application code implemented yet).  
+> **Status:** V1 backend implemented on `backend-v1-commerce`; the original baseline below is historical.
 > **Primary Reference:** Kavach Master Project Brief.
 
 ---
+
+## V1 implementation update (2026-12-07)
+
+The implemented backend follows the modular monolith described below. Migrations `0001`–`0006` add memberships and invitations, supplier catalog, immutable policy versions, commercial outbox/inbox, procurement state, and hosted-agent runs. RFQ dispatch, quotation submission, negotiation, approval decisions and PO creation use PostgreSQL transactions and tenant checks. Commercial messages carry schema version, correlation ID and idempotency key; workers lease rows, acknowledge delivery and dead-letter exhausted attempts.
+
+The hosted Buyer Agent turns a Pydantic-validated model plan into RFQ creation and dispatch; the Supplier Agent turns a validated plan into a quotation for an inbound RFQ. Gemini and Groq adapters only produce JSON proposals. Domain services enforce policy and authorization. Run, step and event tables preserve trace IDs, attempt counts, cost estimates and failure states. A separate worker processes queued runs.
+
+Remote MCP is an OAuth protected resource. `MCP_PUBLIC_URL` defines the token audience; the configured authorization server signs access tokens advertised via Protected Resource Metadata. The MCP endpoint rejects dashboard Supabase JWTs and `kav_` keys. It rechecks local membership or external-agent status on every request. `kav_` keys remain scoped REST credentials. The baseline section's API-key MCP references are superseded by this update and [the current backend contract](api-contract.md).
+
+The local test suite validates live PostgreSQL buyer-to-supplier PO flow, hosted buyer and supplier runs, idempotency, isolation, policy rules, outbox leases and the official MCP client against a local OAuth test issuer. Production deployment and external client verification remain subject to Antigravity's release review.
 
 ## 1. Product Vision & Scope
 
