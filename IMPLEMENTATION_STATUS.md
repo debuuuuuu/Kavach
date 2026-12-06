@@ -1,7 +1,7 @@
 # Kavach — Implementation Status
 
 > **Last Updated:** 2026-12-06  
-> **Repository:** `https://github.com/debuuuuuu/Kavach` (empty remote initialized locally on `main`)  
+> **Repository:** `https://github.com/debuuuuuu/Kavach` (integration branch: `integration/docker-dev`)  
 > **Maintainer:** Antigravity (Architecture, Integration, Verification, Status)
 
 This file tracks **verified** implementation progress only. Do not mark any item as complete until code exists, passes checks, and has been verified end-to-end.
@@ -19,13 +19,14 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Artifact | Status | Notes |
 | :--- | :--- | :--- |
-| Git repository & `origin` remote | Done (local) | Initialized local `main` linked to `https://github.com/debuuuuuu/Kavach.git`; not yet pushed |
+| Git repository & branches | Done | `main`, `backend-codex`, `origin/frontend-emergent`; merged on `integration/docker-dev` |
 | Project directory skeleton | Done | Established `backend/`, `frontend/`, `supabase/migrations/`, `docs/` |
 | `.gitignore` | Done | Excludes `.env*` (except `.env.example`), Python, Node/Next.js, Supabase temp files |
-| `.env.example` | Done | Documents backend, Supabase, Gemini/Groq, MCP, and frontend public env vars |
+| `.env.example` | Done | Documents backend, Supabase (host & `DOCKER_*` overrides), Gemini/Groq, MCP, and frontend public env vars |
+| Docker & Supabase dev environment | Done & Verified | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `docker-compose.prod.yml`, `supabase/config.jsonc`, `docs/docker-dev.md` |
 | `docs/architecture.md` | Done | Modular monolith architecture, BYOA MCP model, security rules, ownership, risks |
 | `docs/api-contract.md` | Done | v1 REST API & Streamable HTTP MCP tool contract |
-| `IMPLEMENTATION_STATUS.md` | Done | Initialized baseline tracker |
+| `IMPLEMENTATION_STATUS.md` | Done | Live implementation tracker |
 
 ---
 
@@ -35,9 +36,9 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Module / Component | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Supabase SQL migrations & indexes | `supabase/migrations/` | Implemented, database verification pending | Core tables, tenant-linked foreign keys, indexes, RLS, default policy and append-only audit triggers |
-| Core app, config, DB & security helpers | `backend/app/core/` | API tests passed with doubles | FastAPI, Pydantic settings, PostgreSQL pool, CORS, error envelope, health check |
-| Identity & Trust Layer | `backend/app/modules/identity/` | API tests passed with doubles | Session-based key management, HMAC verification, tenant context, revocation, expiration and scopes |
+| Supabase SQL migrations & indexes | `supabase/migrations/` | Verified on local Supabase | `0001_initial_schema.sql` applied via `npx supabase start`; 15 tables, constraints, indexes, RLS, and triggers verified by `test_postgres.py` |
+| Core app, config, DB & security helpers | `backend/app/core/` | Verified in Docker + live DB | FastAPI, Pydantic settings, asyncpg pool, CORS, error envelope; `GET /api/v1/health` returned `200` (`SELECT 1`) against local Supabase |
+| Identity & Trust Layer | `backend/app/modules/identity/` | Verified (DB repo + API doubles) | `test_postgres_key_lifecycle_and_constraints` passed against local Supabase DB; HTTP session/auth verified with API test doubles & Supabase Auth `/auth/v1/settings` reachable (`200`) |
 | Business Registry & Discovery | `backend/app/modules/businesses/` | API tests passed with doubles; database verification pending | Session-based registration, scoped reads and updates, filtered search |
 | Agent Registry & Discovery | `backend/app/modules/agents/` | API tests passed with doubles; database verification pending | Business-bound registration, capability updates and filtered discovery |
 | Communication Gateway | `backend/app/modules/gateway/` | Not Started | Structured commercial message exchange |
@@ -50,7 +51,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Page | Route | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Implemented (mock data) | Branch `frontend-emergent`. App Router shell, sidebar, Zod-validated API client (`src/lib/api`), schemas (`src/lib/schemas`), isolated mocks (`src/lib/mocks`). See `frontend/README.md` |
+| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Implemented (mock data); container verified | Branch `frontend-emergent`. Runs in `kavach-frontend-dev` (`http://localhost:3000`, HTTP `200`) and reaches `http://backend:8000/api/v1/health` on `kavach-dev-network`. See `frontend/README.md` |
 | 1. Dashboard | `/` | Implemented (mock data) | KPIs, quick RFQ launch, active RFQs, pending approvals, recent audit |
 | 2. Business Network | `/network` | Implemented (mock data) | Own profile + edit, discovery search/filters, registration, detail sheet |
 | 3. Agent Registry | `/agents` | Implemented (mock data) | Register hosted/external MCP agents, filters, activate/deactivate |
@@ -59,15 +60,16 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | 6. Agent Integrations | `/integrations` | Implemented (mock data) | API key create / one-time reveal / revoke, MCP endpoint, client snippets |
 | 7. Activity and Audit | `/audit` | Implemented (mock data) | Filters, pagination, payload viewer, CSV/JSON export |
 
-> Frontend status: UI verified against in-browser mocks only. Not verified end-to-end against the backend (not implemented yet). Response shapes the contract leaves open are listed under "Contract assumptions" in `frontend/README.md`.
+> Frontend status: UI flows are verified against in-browser mocks (`frontend/src/lib/mocks`). Live end-to-end verification with `NEXT_PUBLIC_USE_MOCKS=false` against authenticated backend routes is pending.
 
 ### QA, Integration & Deployment (Owner: **Antigravity**)
 
 | Workstream | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Backend unit & tenant-isolation tests | `backend/tests/` | In progress | Twelve API tests passed using test doubles. Two PostgreSQL integration tests require a migrated local Supabase instance. |
-| End-to-end API + Frontend integration | — | Not Started | Verify against `docs/api-contract.md` |
-| External MCP client verification (BYOA) | — | Not Started | Verify authenticated Streamable HTTP tool calls |
+| Docker development environment | `docker-compose.yml`, `docker-compose.prod.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | Verified (dev); config-validated (prod) | `docker compose config` passed for dev & prod; dev images built and started healthy (`backend:8000`, `frontend:3000`); connected to local Supabase CLI (`54321`/`54322`) |
+| Backend unit & PostgreSQL integration tests | `backend/tests/` | Passed (`14 passed` in `2.06s`) | Executed inside `kavach-backend-dev`: 12 API tests (test doubles) + 2 live PostgreSQL integration tests (`test_postgres.py`) against migrated local Supabase |
+| End-to-end API + Frontend integration | — | In progress | Container networking & `/api/v1/health` verified; live authenticated UI flows pending |
+| External MCP client verification (BYOA) | — | Not Started | Verify authenticated Streamable HTTP tool calls against `/mcp/` |
 
 ---
 

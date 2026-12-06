@@ -1,0 +1,83 @@
+# Kavach — Local Development Orchestration
+#
+# Database & Auth are provided by the local Supabase CLI stack (`npx supabase start`),
+# avoiding duplicate PostgreSQL containers. Start Supabase before running Compose:
+#   npx supabase start
+#   docker compose up --build
+
+name: kavach-dev
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    container_name: kavach-backend-dev
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Inside Docker, reach local Supabase via host.docker.internal unless overridden.
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL}}
+      SUPABASE_URL: ${DOCKER_SUPABASE_URL:-${SUPABASE_URL}}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./backend:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - kavach-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
+    container_name: kavach-frontend-dev
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      WATCHPACK_POLLING: "true"
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}
+      NEXT_PUBLIC_MCP_ENDPOINT: ${NEXT_PUBLIC_MCP_ENDPOINT:-http://localhost:8000/mcp}
+      NEXT_PUBLIC_USE_MOCKS: ${NEXT_PUBLIC_USE_MOCKS:-false}
+      NEXT_PUBLIC_BUSINESS_ID: ${NEXT_PUBLIC_BUSINESS_ID:-}
+      INTERNAL_API_BASE_URL: http://backend:8000/api/v1
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_next:/app/.next
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - kavach-network
+
+networks:
+  kavach-network:
+    name: kavach-dev-network
+    driver: bridge
+
+volumes:
+  frontend_node_modules:
+  frontend_next:
