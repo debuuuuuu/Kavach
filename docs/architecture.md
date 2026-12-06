@@ -13,7 +13,7 @@ The hosted Buyer Agent turns a Pydantic-validated model plan into RFQ creation a
 
 Remote MCP is an OAuth protected resource. `MCP_PUBLIC_URL` defines the token audience; the configured authorization server signs access tokens advertised via Protected Resource Metadata. The MCP endpoint rejects dashboard Supabase JWTs and `kav_` keys. It rechecks local membership or external-agent status on every request. `kav_` keys remain scoped REST credentials. The baseline section's API-key MCP references are superseded by this update and [the current backend contract](api-contract.md).
 
-The local test suite validates live PostgreSQL buyer-to-supplier PO flow, hosted buyer and supplier runs, idempotency, isolation, policy rules, outbox leases and the official MCP client against a local OAuth test issuer. Production deployment and external client verification remain subject to Antigravity's release review.
+The local test suite validates live PostgreSQL buyer-to-supplier PO flow, hosted buyer and supplier runs, external-agent MCP transactions against PostgreSQL, idempotency, isolation, policy rules, outbox leases and the official MCP client against a local OAuth test issuer. Production deployment and external hosted-client verification remain subject to Antigravity's release review.
 
 ## 1. Product Vision & Scope
 
