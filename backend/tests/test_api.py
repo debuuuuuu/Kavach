@@ -81,6 +81,7 @@ def context(monkeypatch):
     async def membership(db, tenant, member):
         if (tenant, member) != (business, user):
             raise ApiError(403, "BUSINESS_ACCESS_DENIED", "Access to this business is denied.")
+        return "owner"
 
     async def insert(db, tenant, member, name, prefix, digest, scopes, expires_at):
         await membership(db, tenant, member)
@@ -298,6 +299,42 @@ def test_my_businesses_requires_verified_dashboard_jwt(context, monkeypatch):
     assert client.get(path, headers=bearer(key)).status_code == 401
 
 
+def test_viewer_session_cannot_update_business_or_agents(context, monkeypatch):
+    client, business, _, _, _, _, _ = context
+
+    async def viewer_membership(db, tenant, user):
+        assert tenant == business
+        return "viewer"
+
+    monkeypatch.setattr(repository, "require_membership", viewer_membership)
+    headers = bearer("session", business)
+    assert client.patch(f"/api/v1/businesses/{business}", headers=headers,
+                        json={"name": "Forbidden"}).status_code == 403
+    assert client.post("/api/v1/agents", headers=headers, json={
+        "name": "Forbidden", "role": "buyer", "hosting_mode": "hosted",
+    }).status_code == 403
+
+
+def test_procurement_scopes_and_human_approval_gate(context, monkeypatch):
+    from app.modules.procurement import rfqs as rfq_service
+
+    client, business, _, _, _, _, _ = context
+    seen = []
+
+    async def list_rfqs(db, tenant, direction, limit, offset):
+        seen.append(tenant)
+        return [], 0
+
+    monkeypatch.setattr(rfq_service, "list_rfqs", list_rfqs)
+    read_key = issue(client, business, ["rfqs:read"])["plaintext_key"]
+    assert client.get("/api/v1/rfqs", headers=bearer(read_key)).json() == {"items": [], "total": 0}
+    assert seen == [business]
+    assert client.post("/api/v1/rfqs", headers=bearer(read_key), json={}).status_code == 403
+    approval_key = issue(client, business, ["approvals:decide"])["plaintext_key"]
+    assert client.post(f"/api/v1/approvals/{uuid4()}/approve", headers=bearer(approval_key),
+                       json={"comment": "No human"}).status_code == 403
+
+
 def test_my_businesses_zero_one_many_and_user_isolation(context, monkeypatch):
     client, business, other, _, _, _, _ = context
     now = datetime.now(UTC)
@@ -403,62 +440,11 @@ def test_agent_registration_discovery_capabilities_and_isolation(context, monkey
 
 
 def test_mcp_authentication_and_tool_execution(context, monkeypatch):
-    client, business, _, _, _, pool, _ = context
-    agent_id = uuid4()
-    profile = dict(id=business, name="Market", category="produce", description=None,
-                   location="Pune", contact_email="market@example.test", capabilities=["delivery"],
-                   verification_status="pending", created_at=datetime.now(UTC))
-
-    async def listing(db, q, category, location, capability, limit, offset):
-        return [profile], 1
-
-    agent = dict(id=agent_id, business_id=business, name="Buyer", role="buyer", hosting_mode="hosted",
-                 description=None, categories=["produce"], capabilities=["sourcing"], endpoint_url=None,
-                 status="active", created_at=datetime.now(UTC))
-
-    async def agent_listing(db, target, role, category, capability, status, q, limit, offset):
-        return [agent], 1
-
-    async def get_business(db, target):
-        assert target == business
-        return profile
-
-    async def get_agent(db, target):
-        assert target == agent_id
-        return agent
-
-    async def audit(*args):
-        return None
-
-    monkeypatch.setattr(business_repository, "list_businesses", listing)
-    monkeypatch.setattr(business_repository, "get", get_business)
-    monkeypatch.setattr(agent_repository, "list_agents", agent_listing)
-    monkeypatch.setattr(agent_repository, "get", get_agent)
-    pool.execute = audit
+    client, business, *_ = context
     payload = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
         "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}
     headers = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
-    assert client.post("/mcp/", headers=headers, json=payload).status_code == 401
-    weak = issue(client, business, ["mcp:invoke"])["plaintext_key"]
-    allowed = issue(client, business, ["mcp:invoke", "businesses:read", "agents:read"])["plaintext_key"]
-    no_invoke = issue(client, business, ["businesses:read"])["plaintext_key"]
-    assert client.post("/mcp/", headers={**headers, **bearer("invalid")}, json=payload).status_code == 401
-    assert client.post("/mcp/", headers={**headers, **bearer(no_invoke)}, json=payload).status_code == 403
-    assert client.post("/mcp/", headers={**headers, **bearer(weak)}, json=payload).status_code == 200
-    assert client.post("/mcp/", headers={**headers, **bearer(allowed)}, json=payload).status_code == 200
-    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "discover_businesses", "arguments": {"category": "produce"}}}
-    denied = client.post("/mcp/", headers={**headers, **bearer(weak)}, json=call)
-    assert denied.status_code == 200 and denied.json()["result"]["isError"]
-    result = client.post("/mcp/", headers={**headers, **bearer(allowed)}, json=call)
-    assert result.status_code == 200, result.text
-    assert not result.json()["result"].get("isError"), result.text
-    assert json.loads(result.json()["result"]["content"][0]["text"])["total"] == 1
-    for name, arguments, field, expected in (
-        ("discover_agents", {"capability": "sourcing"}, "total", 1),
-        ("get_business_profile", {"business_id": str(business)}, "name", "Market"),
-        ("get_agent_capabilities", {"agent_id": str(agent_id)}, "capabilities", ["sourcing"]),
-    ):
-        call["params"] = {"name": name, "arguments": arguments}
-        response = client.post("/mcp/", headers={**headers, **bearer(allowed)}, json=call)
-        assert response.status_code == 200 and not response.json()["result"].get("isError"), response.text
-        assert json.loads(response.json()["result"]["content"][0]["text"])[field] == expected
+    # Remote MCP is closed until a trusted OAuth issuer and resource are configured.
+    assert client.post("/mcp/", headers=headers, json=payload).status_code == 503
+    dashboard_key = issue(client, business, ["mcp:invoke"])["plaintext_key"]
+    assert client.post("/mcp/", headers={**headers, **bearer(dashboard_key)}, json=payload).status_code == 503

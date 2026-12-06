@@ -1,5 +1,4 @@
 from contextvars import ContextVar
-from hmac import compare_digest
 import logging
 from typing import Annotated
 from uuid import UUID
@@ -15,10 +14,12 @@ from app.modules.agents import repository as agents
 from app.modules.agents.schemas import AgentCapabilities, AgentList, AgentProfile, Role
 from app.modules.businesses import repository as businesses
 from app.modules.businesses.schemas import BusinessList, BusinessProfile
-from app.modules.identity import repository as keys
 from app.modules.identity.auth import BusinessContext
-from app.modules.identity.keys import KEY_PATTERN, hash_key
 from app.modules.identity.schemas import Scope
+from app.modules.mcp_gateway import oauth
+from app.modules.procurement import approvals, negotiations, quotations, rfqs
+from app.modules.procurement.schemas import NegotiateInput, QuoteSubmit, RfqCreate, RfqSend
+from app.modules.audit import service as audit_events
 
 identity_var: ContextVar[BusinessContext] = ContextVar("mcp_identity")
 db_var: ContextVar[object] = ContextVar("mcp_db")
@@ -41,9 +42,11 @@ class MCPAuthenticationMiddleware:
             return
         try:
             request = Request(scope)
-            context = await authenticate_mcp(request)
+            context = await oauth.authenticate(request)
         except ApiError as exc:
-            response = error_response(exc, {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None)
+            auth_header = (oauth.challenge(request, invalid=True) if exc.status == 401 else
+                           oauth.challenge(request, scope="mcp:invoke") if exc.status == 403 else None)
+            response = error_response(exc, {"WWW-Authenticate": auth_header} if auth_header else None)
             await response(scope, receive, send)
             return
         except Exception as exc:
@@ -60,25 +63,6 @@ class MCPAuthenticationMiddleware:
         finally:
             db_var.reset(db_token)
             identity_var.reset(identity_token)
-
-
-async def authenticate_mcp(request: Request) -> BusinessContext:
-    header = request.headers.get("authorization", "")
-    scheme, _, token = header.partition(" ")
-    if scheme.lower() != "bearer" or not (match := KEY_PATTERN.fullmatch(token)):
-        raise ApiError(401, "INVALID_CREDENTIALS", "A valid business API key is required.")
-    db = request.app.state.db
-    row = await keys.find_active_key(db, match[1])
-    digest = hash_key(token, request.app.state.settings.api_key_hmac_secret.get_secret_value())
-    if row is None or not compare_digest(row["key_hash"], digest):
-        raise ApiError(401, "INVALID_CREDENTIALS", "A valid business API key is required.")
-    scopes = await keys.use_active_key(db, row["business_id"], row["id"])
-    if scopes is None:
-        raise ApiError(401, "INVALID_CREDENTIALS", "A valid business API key is required.")
-    context = BusinessContext(row["business_id"], frozenset(Scope(value) for value in scopes), api_key_id=row["id"])
-    if Scope.MCP_INVOKE not in context.scopes:
-        raise ApiError(403, "INSUFFICIENT_SCOPE", "The required permission scopes are missing.")
-    return context
 
 
 async def require(scope: Scope, tool_name: str) -> BusinessContext:
@@ -109,8 +93,8 @@ async def record(action: str, resource_id: UUID | None = None) -> None:
     context = identity_var.get()
     await db_var.get().execute(
         "INSERT INTO public.audit_logs (business_id, actor_type, actor_id, action, resource_type, resource_id) "
-        "VALUES ($1,'api_key',$2,$3,'mcp_tool',$4)",
-        context.business_id, context.api_key_id, action, resource_id,
+        "VALUES ($1,$2,$3,$4,'mcp_tool',$5)",
+        context.business_id, context.actor_type, context.actor_id, action, resource_id,
     )
 
 
@@ -174,5 +158,60 @@ def create_mcp_server(settings: Settings) -> FastMCP:
         result = AgentCapabilities(id=agent.id, business_id=agent.business_id, capabilities=agent.capabilities)
         await safe_result(record("mcp.get_agent_capabilities", agent_id))
         return result
+
+    @mcp.tool()
+    async def create_rfq(body: RfqCreate, idempotency_key: str) -> dict:
+        """Create a draft buyer RFQ using the shared procurement service."""
+        context = await require(Scope.RFQS_WRITE, "create_rfq")
+        return await safe_result(rfqs.create(db_var.get(), context, body, idempotency_key))
+
+    @mcp.tool()
+    async def send_rfq(rfq_id: UUID, body: RfqSend, idempotency_key: str) -> dict:
+        """Apply policy and dispatch a draft RFQ to suppliers."""
+        context = await require(Scope.RFQS_WRITE, "send_rfq")
+        return await safe_result(rfqs.send(db_var.get(), context, rfq_id, body, idempotency_key))
+
+    @mcp.tool()
+    async def list_rfqs(direction: str = "outbound", limit: int = 20, offset: int = 0) -> dict:
+        """List inbound or outbound RFQs visible to this business."""
+        context = await require(Scope.RFQS_READ, "list_rfqs")
+        items, total = await safe_result(rfqs.list_rfqs(db_var.get(), context.business_id,
+                                                         direction, limit, offset))
+        return {"items": items, "total": total}
+
+    @mcp.tool()
+    async def submit_quotation(rfq_id: UUID, body: QuoteSubmit, idempotency_key: str) -> dict:
+        """Submit a supplier quotation against an inbound RFQ."""
+        context = await require(Scope.QUOTATIONS_WRITE, "submit_quotation")
+        return await safe_result(quotations.submit(db_var.get(), context, rfq_id, body, idempotency_key))
+
+    @mcp.tool()
+    async def compare_quotations(rfq_id: UUID) -> dict:
+        """Rank valid quotations deterministically for a buyer RFQ."""
+        context = await require(Scope.QUOTATIONS_READ, "compare_quotations")
+        return await safe_result(quotations.compare(db_var.get(), rfq_id, context.business_id))
+
+    @mcp.tool()
+    async def negotiate_quotation(quotation_id: UUID, body: NegotiateInput,
+                                  idempotency_key: str) -> dict:
+        """Apply a policy controlled negotiation action."""
+        context = await require(Scope.NEGOTIATIONS_WRITE, "negotiate_quotation")
+        return await safe_result(negotiations.negotiate(db_var.get(), context, quotation_id,
+                                                         body, idempotency_key))
+
+    @mcp.tool()
+    async def request_po_approval(quotation_id: UUID, idempotency_key: str) -> dict:
+        """Request human approval for a quotation; agents cannot decide it."""
+        context = await require(Scope.RFQS_WRITE, "request_po_approval")
+        return await safe_result(approvals.request(db_var.get(), context, quotation_id, idempotency_key))
+
+    @mcp.tool()
+    async def get_audit_logs(action: str | None = None, limit: int = 50,
+                             offset: int = 0) -> dict:
+        """Read append-only audit events for the authenticated business."""
+        context = await require(Scope.AUDIT_READ, "get_audit_logs")
+        rows, total = await safe_result(audit_events.list_events(
+            db_var.get(), context.business_id, action=action, limit=limit, offset=offset))
+        return {"items": [dict(row) for row in rows], "total": total}
 
     return mcp
