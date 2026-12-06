@@ -1,8 +1,8 @@
 # Kavach — API & MCP Contract (v1 Baseline)
 
-> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented with mocked API tests. PostgreSQL migration verification and external MCP client compatibility remain pending. The other routes and MCP tools describe the target contract.
+> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented. The official Python MCP client passes over localhost HTTP with persistence doubles. PostgreSQL migration verification and Claude Desktop/Cursor compatibility remain pending. The other routes and MCP tools describe the target contract.
 > **Base URL (REST):** `/api/v1`  
-> **MCP Endpoint (Streamable HTTP):** `/mcp`
+> **MCP Endpoint (Streamable HTTP):** `/mcp/` (canonical; `/mcp` is an authenticated alias without redirect)
 
 ---
 
@@ -162,10 +162,11 @@ All three key-management endpoints require a dashboard session and verified memb
 
 ---
 
-## 3. Centralized Remote MCP Server Contract (`/mcp`)
+## 3. Centralized Remote MCP Server Contract (`/mcp/`)
 
 - **Transport:** MCP **Streamable HTTP** via Official Python MCP SDK.
 - **Authentication:** Mandatory `Authorization: Bearer kav_<prefix>_<secret>` header. Unauthenticated requests return `401 Unauthorized`.
+- **Lifecycle:** Authentication is required on initialization, initialized notification, tool listing, and tool calls. The server uses the official Python MCP SDK's stateless Streamable HTTP transport.
 - **Scope & Policy Enforcement:** Every MCP tool execution binds `business_id` from the verified API key, enforces required scopes, validates inputs as untrusted data, and writes an `audit_logs` record.
 
 ### Initial MCP Tools (MVP)

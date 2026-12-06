@@ -44,7 +44,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | Policy Engine | `backend/app/modules/policy/` | Not Started | Budget limits, round caps, mandatory human PO approval gate |
 | Procurement (RFQ, Quotes, Negotiation, POs, Approvals) | `backend/app/modules/procurement/` | Not Started | Core procurement workflow + Buyer/Supplier AI agents |
 | Audit Logs | `backend/app/modules/audit/` | Not Started | Append-only audit recording & query API |
-| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Protocol-level API tests passed with doubles; external client verification pending | Official Python MCP SDK server at `/mcp/` with four read-only tools, API-key auth and scope checks |
+| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Official SDK client over localhost HTTP passed with persistence doubles; live Supabase and named client verification pending | Canonical `/mcp/` and no-redirect `/mcp` alias; four read-only tools, per-request API-key auth, scope checks and audits |
 
 ### Frontend Pages (Owner: **Emergent**)
 
@@ -63,9 +63,9 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Workstream | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Backend unit & tenant-isolation tests | `backend/tests/` | In progress | Twelve API tests passed using test doubles. Two PostgreSQL integration tests require a migrated local Supabase instance. |
+| Backend unit & tenant-isolation tests | `backend/tests/` | In progress | Seventeen tests passed, including official MCP client lifecycle, auth, scope, error, host and smoke-script checks over a real localhost socket with persistence doubles. Two PostgreSQL integration tests require a migrated local Supabase instance. |
 | End-to-end API + Frontend integration | — | Not Started | Verify against `docs/api-contract.md` |
-| External MCP client verification (BYOA) | — | Not Started | Verify authenticated Streamable HTTP tool calls |
+| External MCP client verification (BYOA) | `backend/tests/test_mcp_client.py` | Official SDK client verified locally with persistence doubles | Claude Desktop, Cursor, and live database smoke test remain unverified |
 
 ---
 
