@@ -5,7 +5,7 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+RUN yarn install --frozen-lockfile --network-timeout 300000
 
 # -----------------------------------------------------------------------------
 # Development target (Next.js dev server with hot reload)
@@ -35,13 +35,17 @@ ARG NEXT_PUBLIC_API_BASE_URL
 ARG NEXT_PUBLIC_MCP_ENDPOINT
 ARG NEXT_PUBLIC_USE_MOCKS=false
 ARG NEXT_PUBLIC_BUSINESS_ID=""
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL} \
     NEXT_PUBLIC_MCP_ENDPOINT=${NEXT_PUBLIC_MCP_ENDPOINT} \
     NEXT_PUBLIC_USE_MOCKS=${NEXT_PUBLIC_USE_MOCKS} \
-    NEXT_PUBLIC_BUSINESS_ID=${NEXT_PUBLIC_BUSINESS_ID}
+    NEXT_PUBLIC_BUSINESS_ID=${NEXT_PUBLIC_BUSINESS_ID} \
+    NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL} \
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
 
 COPY . .
 RUN yarn build

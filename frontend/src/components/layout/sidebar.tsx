@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { businessesApi } from "@/lib/api";
-import { canReadResource } from "@/lib/config";
-import { useApi } from "@/lib/hooks/use-api";
-import { openSessionDialog, useSession } from "@/lib/session";
+import { useAuth } from "@/components/auth/auth-provider";
+import { humanize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { KavachMark } from "./kavach-mark";
 import { NAV_GROUPS, NAV_ITEMS, isActive } from "./nav-config";
@@ -63,32 +61,52 @@ export function SidebarBrand() {
   );
 }
 
-export function SidebarFooter() {
-  const session = useSession();
-  const businessId = session.businessId;
-  const canReadBiz = canReadResource(`/businesses/${businessId}`, session.accessToken);
-  const { data } = useApi(() => businessesApi.get(businessId), [businessId], { enabled: canReadBiz });
-  const name = data?.name ?? "Kavach Demo Workspace";
-  const subtitle = data ? `${data.location} · ${data.category}` : session.accessToken ? "Active workspace" : "Sign in for live profile";
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("") || "KV";
-  return (
-    <button
-      type="button"
-      onClick={openSessionDialog}
-      className="flex w-full items-center gap-2.5 rounded-2xl border border-border bg-paper p-2.5 text-left transition-colors hover:bg-[#EFECE3]"
-      data-testid="sidebar-business-card"
-    >
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#FCA598] bg-coral-soft text-xs font-bold text-[#991B1B] shadow-candy">{initials}</div>
+export function SidebarFooter({ onSwitch }: { onSwitch?: () => void }) {
+  const { activeBusiness, businesses, openWorkspaceSelector } = useAuth();
+  const name = activeBusiness?.name ?? "Kavach Workspace";
+  const subtitle = activeBusiness
+    ? `${activeBusiness.location} · ${humanize(activeBusiness.category)}`
+    : "Active workspace";
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "KV";
+
+  const content = (
+    <>
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#FCA598] bg-coral-soft text-xs font-bold text-[#991B1B] shadow-candy">
+        {initials}
+      </div>
       <div className="min-w-0 leading-tight">
         <p className="truncate text-xs font-medium text-slate-100" data-testid="sidebar-business-name">{name}</p>
         <p className="truncate text-[11px] text-slate-500">{subtitle}</p>
       </div>
-    </button>
+    </>
+  );
+
+  if (businesses.length > 1) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onSwitch?.();
+          openWorkspaceSelector();
+        }}
+        className="flex w-full items-center gap-2.5 rounded-2xl border border-border bg-paper p-2.5 text-left transition-colors hover:bg-[#EFECE3]"
+        data-testid="sidebar-business-card"
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex w-full items-center gap-2.5 rounded-2xl border border-border bg-paper p-2.5 text-left" data-testid="sidebar-business-card">
+      {content}
+    </div>
   );
 }
 

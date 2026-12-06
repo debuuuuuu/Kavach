@@ -2,17 +2,17 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { KeyRound, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { anyMocked, canReadResource, config } from "@/lib/config";
-import { businessesApi, healthApi } from "@/lib/api";
+import { useAuth } from "@/components/auth/auth-provider";
+import { anyMocked, config } from "@/lib/config";
+import { healthApi } from "@/lib/api";
 import { useApi } from "@/lib/hooks/use-api";
-import { openSessionDialog, useSession } from "@/lib/session";
+import { AccountMenu } from "./account-menu";
 import { NAV_ITEMS, isActive } from "./nav-config";
-import { SessionDialog } from "./session-dialog";
 import { SidebarBrand, SidebarFooter, SidebarNav } from "./sidebar";
 
 function HealthIndicator() {
@@ -34,15 +34,13 @@ function HealthIndicator() {
 export function Topbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const { activeBusiness } = useAuth();
   const current = NAV_ITEMS.find((i) => isActive(pathname, i.href));
-  const session = useSession();
-  const businessId = session.businessId;
-  const canReadBiz = canReadResource(`/businesses/${businessId}`, session.accessToken);
-  const biz = useApi(() => businessesApi.get(businessId), [businessId], { enabled: canReadBiz });
-  const bizName = biz.data?.name ?? "Kavach Demo";
+  const bizName = activeBusiness?.name ?? "Kavach";
+
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-paper/85 px-4 backdrop-blur-md sm:px-6" data-testid="app-topbar">
-      <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} data-testid="mobile-nav-toggle" aria-label="Open navigation">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-paper/85 px-3 backdrop-blur-md sm:gap-3 sm:px-6" data-testid="app-topbar">
+      <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" onClick={() => setOpen(true)} data-testid="mobile-nav-toggle" aria-label="Open navigation">
         <Menu />
       </Button>
       <div className="flex min-w-0 items-center gap-2 text-sm">
@@ -50,12 +48,19 @@ export function Topbar() {
         <span className="hidden text-slate-700 sm:inline">/</span>
         <span className="truncate font-medium text-slate-100" data-testid="topbar-page-title">{current?.label ?? "Kavach"}</span>
       </div>
-      <div className="ml-auto flex items-center gap-2 sm:gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
         {anyMocked() && (
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
-                <Badge tone="warning" data-testid="mock-data-badge">{config.allMocked ? "Mock data" : "Hybrid · Simulated procurement"}</Badge>
+                <Badge tone="warning" data-testid="mock-data-badge">
+                  {config.allMocked ? "Mock data" : (
+                    <>
+                      <span className="sm:hidden">Hybrid</span>
+                      <span className="hidden sm:inline">Hybrid · Simulated procurement</span>
+                    </>
+                  )}
+                </Badge>
               </span>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">
@@ -65,16 +70,7 @@ export function Topbar() {
             </TooltipContent>
           </Tooltip>
         )}
-        <Button
-          variant={session.accessToken ? "ghost" : "secondary"}
-          size="sm"
-          onClick={openSessionDialog}
-          data-testid="session-trigger-btn"
-          className="h-7 px-2.5 text-xs"
-        >
-          <KeyRound className="h-3.5 w-3.5" />
-          <span>{session.accessToken ? "Session" : "Sign in"}</span>
-        </Button>
+        <AccountMenu />
         <HealthIndicator />
       </div>
       <Sheet open={open} onOpenChange={setOpen}>
@@ -84,10 +80,9 @@ export function Topbar() {
           <div className="mt-7 flex-1 overflow-y-auto">
             <SidebarNav onNavigate={() => setOpen(false)} />
           </div>
-          <SidebarFooter />
+          <SidebarFooter onSwitch={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
-      <SessionDialog />
     </header>
   );
 }
