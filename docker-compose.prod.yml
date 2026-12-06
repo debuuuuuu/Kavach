@@ -24,6 +24,7 @@ services:
       API_KEY_HMAC_SECRET: ${API_KEY_HMAC_SECRET:?API_KEY_HMAC_SECRET is required}
       FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL is required}
       CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL}}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     healthcheck:

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     api_key_hmac_secret: SecretStr = Field(min_length=32)
     frontend_url: AnyHttpUrl = AnyHttpUrl("http://localhost:3000")
     cors_origins: str | None = None
+    mcp_public_url: AnyHttpUrl | None = None
 
     @property
     def allowed_origins(self) -> list[str]:

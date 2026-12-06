@@ -45,7 +45,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | Policy Engine | `backend/app/modules/policy/` | Not Started | Budget limits, round caps, mandatory human PO approval gate |
 | Procurement (RFQ, Quotes, Negotiation, POs, Approvals) | `backend/app/modules/procurement/` | Not Started | Core procurement workflow + Buyer/Supplier AI agents |
 | Audit Logs | `backend/app/modules/audit/` | Not Started | Append-only audit recording & query API |
-| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Protocol-level API tests passed with doubles; external client verification pending | Official Python MCP SDK server at `/mcp/` with four read-only tools, API-key auth and scope checks |
+| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Official SDK client over localhost HTTP passed with persistence doubles; live Supabase and named client verification pending | Canonical `/mcp/` and no-redirect `/mcp` alias; four read-only tools, per-request API-key auth, scope checks and audits |
 
 ### Frontend Pages (Owner: **Emergent**)
 
@@ -67,9 +67,9 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | Workstream | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | Docker development environment | `docker-compose.yml`, `docker-compose.prod.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | Verified (dev); config-validated (prod) | `docker compose config` passed for dev & prod; dev images built and started healthy (`backend:8000`, `frontend:3000`); connected to local Supabase CLI (`54321`/`54322`) |
-| Backend unit & PostgreSQL integration tests | `backend/tests/` | Passed (`14 passed` in `2.06s`) | Executed inside `kavach-backend-dev`: 12 API tests (test doubles) + 2 live PostgreSQL integration tests (`test_postgres.py`) against migrated local Supabase |
+| Backend unit & PostgreSQL integration tests | `backend/tests/` | Verification pending after MCP merge | Re-running combined suite (`test_api.py`, `test_mcp_client.py`, `test_postgres.py`) against migrated local Supabase |
 | End-to-end API + Frontend integration | — | In progress | Container networking & `/api/v1/health` verified; live authenticated UI flows pending |
-| External MCP client verification (BYOA) | — | Not Started | Verify authenticated Streamable HTTP tool calls against `/mcp/` |
+| External MCP client verification (BYOA) | `backend/tests/test_mcp_client.py` | Official SDK client verified locally with persistence doubles | Claude Desktop, Cursor, and live database smoke test pending verification |
 
 ---
 

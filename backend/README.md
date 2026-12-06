@@ -1,6 +1,6 @@
 # Kavach backend
 
-The backend serves health, API-key management, business registry, and agent registry routes under `/api/v1`. It also mounts four read-only MCP tools over Streamable HTTP at `/mcp/`: `discover_businesses`, `discover_agents`, `get_business_profile`, and `get_agent_capabilities`. The initial migration creates the procurement tables and default policies. The [API contract](../docs/api-contract.md) describes the remaining procurement routes and MCP tools planned for later phases.
+The backend serves health, API-key management, business registry, and agent registry routes under `/api/v1`. It also mounts four read-only MCP tools over Streamable HTTP at the canonical `/mcp/` endpoint: `discover_businesses`, `discover_agents`, `get_business_profile`, and `get_agent_capabilities`. The initial migration creates the procurement tables and default policies. The [API contract](../docs/api-contract.md) describes the remaining procurement routes and MCP tools planned for later phases. See [MCP connection setup](../docs/MCP_CONNECTION.md) for external client configuration.
 
 ## Local setup
 
@@ -49,4 +49,20 @@ python -m pytest backend/tests -q -p no:cacheprovider
 
 If Supabase has already applied `0001_initial_schema.sql` automatically, do not apply it a second time; run the tests directly. The PostgreSQL tests inspect all 15 tables, representative foreign keys, constraints, indexes, the default policy and audit triggers, API-key lifecycle, tenant isolation, and rollback behavior. The migration is **not verified** until those tests pass against the migrated database.
 
-Business onboarding uses a Supabase dashboard session without `X-Business-Id` for the initial `POST /api/v1/businesses` request. The backend creates membership for that user in the same database transaction. Other registry calls require dashboard membership or a business API key with the corresponding read/write scope. MCP requests require a business API key with `mcp:invoke` plus the relevant `businesses:read` or `agents:read` scope. The SDK is mounted at `/mcp/`; `/mcp` redirects to it.
+Business onboarding uses a Supabase dashboard session without `X-Business-Id` for the initial `POST /api/v1/businesses` request. The backend creates membership for that user in the same database transaction. Other registry calls require dashboard membership or a business API key with the corresponding read/write scope. MCP requests require a business API key with `mcp:invoke` plus the relevant `businesses:read` or `agents:read` scope.
+
+## MCP client verification
+
+The canonical endpoint is `http://127.0.0.1:8000/mcp/` for local use. `/mcp` is an authenticated alias handled without an HTTP redirect. Every request, including initialization, notifications, tool listing and tool calls, must carry `Authorization: Bearer <business API key>`.
+
+For a public HTTPS hostname, set `MCP_PUBLIC_URL=https://YOUR_HOST/mcp/` and preserve the `Host` header through the reverse proxy. The MCP SDK otherwise allows only local hostnames as a DNS rebinding safeguard.
+
+From `backend/` in PowerShell, with a running backend and a key scoped to `mcp:invoke`, `businesses:read` and `agents:read`:
+
+```powershell
+$env:KAVACH_MCP_URL = 'http://127.0.0.1:8000/mcp/'
+$env:KAVACH_MCP_TEST_TOKEN = '<business API key>'
+python -m app.scripts.mcp_smoke
+```
+
+The smoke test uses the official Python MCP `ClientSession` and Streamable HTTP client, lists all four tools, and calls the two read-only discovery tools. It does not create or update business data and never prints the key. The automated official-client tests run a real localhost HTTP server with test doubles for persistence. They do not establish live Supabase connectivity; run the smoke test against a migrated local instance to verify that final integration.

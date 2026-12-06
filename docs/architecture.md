@@ -19,7 +19,7 @@
 
 For hackathon speed, reliability, and clear domain boundaries, Kavach uses a **modular monolith** rather than microservices:
 
-1. **Backend (`backend/`)**: Single Python **FastAPI** application organizing domain modules under `backend/app/modules/`, plus an embedded **Official Python MCP SDK** server mounted over **Streamable HTTP** at `/mcp`.
+1. **Backend (`backend/`)**: Single Python **FastAPI** application organizing domain modules under `backend/app/modules/`, plus an embedded **Official Python MCP SDK** server mounted over **Streamable HTTP** at `/mcp/`.
 2. **Database (`supabase/`)**: **Supabase PostgreSQL** as the single system of record, accessed via parameterized queries/ORM with strict tenant (`business_id`) isolation.
 3. **Frontend (`frontend/`)**: Single **Next.js (App Router, TypeScript)** application styled with **Tailwind CSS**, **shadcn/ui**, **Lucide React**, and **Framer Motion** using a restrained enterprise SaaS aesthetic.
 4. **AI Layer (Server-side only)**: **Google Gemini** (primary reasoning/agent workflows) and **Groq** (low-latency inference/fallback), invoked strictly from backend modules—never from the browser.
@@ -81,7 +81,7 @@ Kavach/
 Kavach explicitly separates **external tool access** from **network discoverability**:
 
 1. **Connecting an External MCP Agent (BYOA Access):**
-   - An external assistant or custom agent (Claude, custom Python agent, custom TypeScript agent, developer CLI) connects to Kavach's centralized remote MCP endpoint (`/mcp`) via **Streamable HTTP**.
+   - An external assistant or custom agent (Claude, custom Python agent, custom TypeScript agent, developer CLI) connects to Kavach's centralized remote MCP endpoint (`/mcp/`) via **Streamable HTTP**.
    - It authenticates using a **business-scoped API key** with explicit permission scopes.
    - It can only execute actions permitted by both the key's scopes and the business's backend Policy Engine.
 2. **Registering an Agent as a Discoverable Business Representative:**
@@ -122,7 +122,7 @@ Every requirement below is mandatory from day one:
 1. **Business-Scoped Authentication & Tenant Isolation:** Every business-owned resource carries `business_id`. Queries and mutations must enforce tenant ownership server-side (and via Postgres RLS where applicable).
 2. **Hashed API Keys Only:** Raw API keys (e.g., `kav_live_<prefix>_<random>`) are displayed **once** at creation time. Only a lookup `prefix` and cryptographic hash (`HMAC-SHA256` with server secret `API_KEY_HMAC_SECRET`) are stored in `business_api_keys`.
 3. **Granular Scopes, Expiration & Revocation:** Every API key stores an explicit `scopes` array, optional `expires_at`, and `revoked_at`. Auth middleware rejects expired, revoked, or under-scoped keys immediately.
-4. **No Unauthenticated Mutating MCP Server:** The `/mcp` Streamable HTTP endpoint requires valid credentials on every request/session. Unauthenticated clients cannot read private business data or mutate network state.
+4. **No Unauthenticated Mutating MCP Server:** The `/mcp/` Streamable HTTP endpoint requires valid credentials on every request/session. Unauthenticated clients cannot read private business data or mutate network state.
 5. **Policy Engine Gatekeeping:** Important actions (sending high-value RFQs, negotiation counteroffers, PO creation, payment triggers) must pass `policy` evaluation on the backend.
 6. **Human-in-the-Loop Defaults:**
    - **Purchase Orders** require explicit human approval by default before moving from `pending_approval` to `approved`/`issued`.
@@ -177,7 +177,7 @@ Three tools collaborate on this repository. **Do not duplicate or overwrite anot
 
 | Risk | Impact | Mitigation |
 | :--- | :--- | :--- |
-| **Unauthenticated or overly permissive MCP endpoint** | External agents could read/mutate another tenant's commercial data | Enforce API-key auth middleware on `/mcp` before MCP tool dispatch; scope-check every tool call; bind `business_id` from verified key, never from tool arguments |
+| **Unauthenticated or overly permissive MCP endpoint** | External agents could read/mutate another tenant's commercial data | Enforce API-key auth middleware on `/mcp/` before MCP tool dispatch; scope-check every tool call; bind `business_id` from verified key, never from tool arguments |
 | **Prompt injection via supplier quotations or external MCP input** | Buyer agent tricked into accepting bad price or bypassing policy | Treat all external text as untrusted data; enforce numeric/budget/approval rules deterministically in Python `policy` engine outside LLM control |
 | **API contract drift between Codex and Emergent** | Frontend/backend integration failures near demo | Lock `docs/api-contract.md` early; validate backend with Pydantic + OpenAPI and frontend with TypeScript + Zod |
 | **LLM latency or quota failures during live demo** | Stalled negotiation or timeout in UI | Support deterministic fallback / Groq fast model switching; keep negotiation rounds bounded (e.g., max 3 rounds) with clear timeout handling |
