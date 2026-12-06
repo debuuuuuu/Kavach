@@ -8,6 +8,17 @@ from app.modules.identity.auth import BusinessContext
 FIELDS = "id, name, category, description, location, contact_email, capabilities, verification_status, created_at"
 
 
+async def list_for_user(db: asyncpg.Pool, user_id: UUID):
+    """Return only businesses linked to the verified Supabase user."""
+    fields = ", ".join(f"b.{field}" for field in FIELDS.split(", "))
+    return await db.fetch(
+        f"SELECT {fields} FROM public.business_memberships AS m "
+        "JOIN public.businesses AS b ON b.id = m.business_id "
+        "WHERE m.user_id = $1 ORDER BY b.created_at DESC, b.id DESC",
+        user_id, timeout=5,
+    )
+
+
 async def create(db: asyncpg.Pool, user_id: UUID, data: dict):
     async with db.acquire(timeout=5) as conn, conn.transaction():
         row = await conn.fetchrow(

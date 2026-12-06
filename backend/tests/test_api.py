@@ -20,7 +20,7 @@ from app.modules.agents import repository as agent_repository
 
 @pytest.fixture
 def context(monkeypatch):
-    business, other, user = uuid4(), uuid4(), uuid4()
+    business, other, user, other_user = uuid4(), uuid4(), uuid4(), uuid4()
     keys, audits = {}, []
     secret = "test-only-secret-" * 3
     settings = Settings(
@@ -68,9 +68,10 @@ def context(monkeypatch):
         token = request.headers["Authorization"]
         if token == "Bearer outage":
             return httpx.Response(503)
-        if token not in ("Bearer session", "Bearer anonymous"):
+        if token not in ("Bearer session", "Bearer anonymous", "Bearer other-session"):
             return httpx.Response(401)
-        return httpx.Response(200, json={"id": str(user), "role": "authenticated", "is_anonymous": token.endswith("anonymous")})
+        return httpx.Response(200, json={"id": str(other_user if token == "Bearer other-session" else user),
+                                         "role": "authenticated", "is_anonymous": token.endswith("anonymous")})
 
     create_client = httpx.AsyncClient
 
@@ -279,6 +280,88 @@ def test_business_registration_discovery_and_isolation(context, monkeypatch):
     assert client.get(f"/api/v1/businesses/{business}", headers=bearer(key)).json()["name"] == "Market"
     assert client.patch(f"/api/v1/businesses/{other}", headers=bearer(key), json={"name": "Bad"}).status_code == 403
     assert client.patch(f"/api/v1/businesses/{business}", headers=bearer(key), json={"name": "Updated"}).json()["name"] == "Updated"
+
+
+def test_my_businesses_requires_verified_dashboard_jwt(context, monkeypatch):
+    client, business, _, _, _, _, _ = context
+
+    async def listing(db, user_id):
+        raise AssertionError("Unauthenticated requests must not query memberships")
+
+    monkeypatch.setattr(business_repository, "list_for_user", listing)
+    path = "/api/v1/me/businesses"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=bearer("invalid")).status_code == 401
+    assert client.get(path, headers=bearer("anonymous")).status_code == 401
+    assert client.get(path, headers=bearer("outage")).status_code == 503
+    key = issue(client, business, ["businesses:read"])["plaintext_key"]
+    assert client.get(path, headers=bearer(key)).status_code == 401
+
+
+def test_my_businesses_zero_one_many_and_user_isolation(context, monkeypatch):
+    client, business, other, _, _, _, _ = context
+    now = datetime.now(UTC)
+
+    def profile(id, name):
+        return dict(id=id, name=name, category="restaurant", description="Restaurant description",
+                    location="Pune, Maharashtra", contact_email="owner@example.com",
+                    capabilities=["food service"], verification_status="pending", created_at=now)
+
+    own = [profile(business, "Example Restaurant"), profile(uuid4(), "Second Restaurant")]
+    foreign = profile(other, "Other User's Business")
+    members = {}
+    seen = []
+
+    async def listing(db, user_id):
+        seen.append(user_id)
+        return members.get(user_id, [])
+
+    monkeypatch.setattr(business_repository, "list_for_user", listing)
+    path = "/api/v1/me/businesses"
+    empty = client.get(path, headers=bearer("session"))
+    assert empty.status_code == 200 and empty.json() == {"items": [], "total": 0}
+    own_user = seen[-1]
+    members[own_user] = own[:1]
+    one = client.get(path, headers=bearer("session"))
+    assert one.json()["total"] == 1
+    assert set(one.json()["items"][0]) == {"id", "name", "category", "description", "location",
+                                           "contact_email", "capabilities", "verification_status", "created_at"}
+    members[own_user] = own
+    many = client.get(path, headers=bearer("session"))
+    assert many.json()["total"] == 2
+    assert {item["id"] for item in many.json()["items"]} == {str(p["id"]) for p in own}
+    other_empty = client.get(path, headers=bearer("other-session"))
+    assert other_empty.json() == {"items": [], "total": 0}
+    other_user = seen[-1]
+    assert other_user != own_user
+    members[other_user] = [foreign]
+    other_result = client.get(path, headers=bearer("other-session"))
+    assert [item["id"] for item in other_result.json()["items"]] == [str(other)]
+    forged = client.get(path + f"?user_id={other_user}", headers=bearer("session", other))
+    assert forged.status_code == 200
+    assert {item["id"] for item in forged.json()["items"]} == {str(p["id"]) for p in own}
+    assert seen[-1] == own_user
+
+
+def test_business_creation_uses_same_verified_user_as_membership_discovery(context, monkeypatch):
+    client, _, _, _, _, _, _ = context
+    observed = []
+
+    async def listing(db, user_id):
+        observed.append(("listed", user_id))
+        return []
+
+    async def create(db, user_id, data):
+        observed.append(("created", user_id))
+        return dict(id=uuid4(), verification_status="pending", created_at=datetime.now(UTC), **data)
+
+    monkeypatch.setattr(business_repository, "list_for_user", listing)
+    monkeypatch.setattr(business_repository, "create", create)
+    body = {"name": "New Restaurant", "category": "restaurant", "location": "Pune",
+            "contact_email": "owner@example.com"}
+    assert client.get("/api/v1/me/businesses", headers=bearer("session")).status_code == 200
+    assert client.post("/api/v1/businesses", headers=bearer("session"), json=body).status_code == 201
+    assert observed[0][1] == observed[1][1]
 
 
 def test_agent_registration_discovery_capabilities_and_isolation(context, monkeypatch):

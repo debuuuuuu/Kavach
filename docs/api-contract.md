@@ -1,6 +1,6 @@
 # Kavach — API & MCP Contract (v1 Baseline)
 
-> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented and verified against the migrated local Supabase stack (`test_postgres.py`, REST registration/discovery, and `app.scripts.mcp_smoke` on `/mcp/` and `/mcp`), alongside `17` unit/official-MCP-client tests using persistence doubles (`19` pytest tests total). Claude Desktop (public HTTPS) and Cursor client compatibility, live authenticated frontend/backend UI flows, and the remaining procurement/policy/gateway/audit endpoints remain pending.
+> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented. The integration branch previously verified the migrated local Supabase stack and MCP smoke client. Membership discovery is covered by API tests; its PostgreSQL integration test requires a local migrated database and has not run in this branch's current environment. Claude Desktop (public HTTPS) and Cursor client compatibility, live authenticated frontend/backend UI flows, and the remaining procurement/policy/gateway/audit endpoints remain pending.
 > **Base URL (REST):** `/api/v1`  
 > **MCP Endpoint (Streamable HTTP):** `/mcp/` (canonical; `/mcp` is an authenticated alias without redirect)
 
@@ -25,9 +25,10 @@
 ```
 
 ### 1.2 Authentication Modes
-1. **Business User / Dashboard Session (`Authorization: Bearer <supabase_jwt>` + `X-Business-Id: <uuid>`):**
+1. **Business User / Dashboard Session (`Authorization: Bearer <supabase_jwt>`; `X-Business-Id: <uuid>` for business-scoped operations):**
    - Used by the Next.js frontend for business owners/operators.
    - Backend verifies JWT signature/claims and verifies the user belongs to `X-Business-Id`.
+   - `GET /me/businesses` and initial `POST /businesses` use the verified JWT without a selected business or `X-Business-Id`.
 2. **Scoped Business API Key (`Authorization: Bearer kav_<prefix>_<secret>`):**
    - Used by external MCP-compatible agents (BYOA) and programmatic agent clients.
    - Backend extracts `<prefix>`, verifies the HMAC-SHA256 digest, checks that the key is unrevoked and either unexpired or configured without expiration, binds `business_id` from the key record, and enforces required permission scopes.
@@ -53,6 +54,26 @@
   - Returns `503 DATABASE_UNAVAILABLE` when the PostgreSQL connection is unavailable.
 
 ### 2.2 Business Registry & Discovery (`businesses`)
+- `GET /me/businesses` — List all business workspaces linked to the authenticated Supabase user.
+  - Requires `Authorization: Bearer <supabase_jwt>`; no `X-Business-Id`, request body, or user ID is required. Business API keys cannot call this route.
+  - The backend derives the user ID from the verified JWT and joins `business_memberships` to `businesses`; supplied business or user IDs do not change the result.
+  - Returns `200` with all memberships, or `{ "items": [], "total": 0 }` when the user has none:
+    ```json
+    {
+      "items": [{
+        "id": "business-uuid",
+        "name": "Example Restaurant",
+        "category": "restaurant",
+        "description": "Restaurant description",
+        "location": "Pune, Maharashtra",
+        "contact_email": "owner@example.com",
+        "capabilities": ["food service"],
+        "verification_status": "pending",
+        "created_at": "2026-12-06T10:00:00Z"
+      }],
+      "total": 1
+    }
+    ```
 - `POST /businesses` — Register a new business.
   - Body: `{ "name", "category", "description", "location", "contact_email", "capabilities": [] }`
   - Returns `201`: Business record (`id`, `name`, `category`, `location`, `verification_status`, `created_at`).

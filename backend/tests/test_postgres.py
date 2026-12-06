@@ -6,6 +6,7 @@ import asyncpg
 import pytest
 
 from app.core.errors import ApiError
+from app.modules.businesses import repository as business_repository
 from app.modules.identity import repository
 from app.modules.identity.keys import generate_key, hash_key
 
@@ -144,6 +145,44 @@ def test_initial_schema_catalog_and_triggers():
             finally:
                 await tx.rollback()
         finally:
+            await conn.close()
+
+    asyncio.run(run())
+
+
+def test_business_membership_discovery_and_creation_rollback():
+    async def run():
+        conn = await asyncpg.connect(TEST_DATABASE_URL)
+        tx = conn.transaction()
+        try:
+            await tx.start()
+            pool = TransactionPool(conn)
+            owner, outsider = uuid4(), uuid4()
+            await conn.execute("INSERT INTO auth.users (id) VALUES ($1), ($2)", owner, outsider)
+            data = dict(name="Owned Fixture", category="restaurant", description="Test restaurant",
+                        location="Pune", contact_email="owner-fixture@example.test", capabilities=["food service"])
+            created = await business_repository.create(pool, owner, data)
+            assert await conn.fetchval(
+                "SELECT true FROM public.business_memberships WHERE business_id=$1 AND user_id=$2",
+                created["id"], owner,
+            )
+            assert await conn.fetchval(
+                "SELECT count(*) FROM public.audit_logs WHERE business_id=$1 AND action='business.created'",
+                created["id"],
+            ) == 1
+            own = await business_repository.list_for_user(pool, owner)
+            assert [row["id"] for row in own] == [created["id"]]
+            assert await business_repository.list_for_user(pool, outsider) == []
+            failed_email = "rollback-fixture@example.test"
+            with pytest.raises(asyncpg.ForeignKeyViolationError):
+                await business_repository.create(
+                    pool, uuid4(), {**data, "name": "Must Roll Back", "contact_email": failed_email}
+                )
+            assert await conn.fetchval(
+                "SELECT count(*) FROM public.businesses WHERE contact_email=$1", failed_email
+            ) == 0
+        finally:
+            await tx.rollback()
             await conn.close()
 
     asyncio.run(run())
