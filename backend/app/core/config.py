@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     frontend_url: AnyHttpUrl = AnyHttpUrl("http://localhost:3000")
     cors_origins: str | None = None
     mcp_public_url: AnyHttpUrl | None = None
+    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
 
     @property
     def allowed_origins(self) -> list[str]:
