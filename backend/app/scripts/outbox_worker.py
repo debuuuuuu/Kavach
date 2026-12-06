@@ -12,9 +12,11 @@ from app.modules.gateway.schemas import MessageType, PAYLOAD_MODELS
 log = logging.getLogger(__name__)
 
 
-async def run_once() -> int:
-    db = await open_pool(Settings())
-    worker_id = uuid4()
+async def run_once(db=None, worker_id=None) -> int:
+    owned = db is None
+    if owned:
+        db = await open_pool(Settings())
+    worker_id = worker_id or uuid4()
     try:
         await outbox.reap_exhausted(db)
         rows = await outbox.claim(db, worker_id)
@@ -33,9 +35,22 @@ async def run_once() -> int:
                 await outbox.fail(db, row["id"], worker_id, type(exc).__name__)
         return len(rows)
     finally:
+        if owned:
+            await db.close()
+
+
+async def main() -> None:
+    db = await open_pool(Settings())
+    worker_id = uuid4()
+    try:
+        while True:
+            count = await run_once(db, worker_id)
+            if count == 0:
+                await asyncio.sleep(1)
+    finally:
         await db.close()
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    print(asyncio.run(run_once()))
+    asyncio.run(main())

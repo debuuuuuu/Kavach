@@ -19,6 +19,14 @@ BUYER_SCOPES = frozenset({Scope.RFQS_READ, Scope.RFQS_WRITE})
 SUPPLIER_SCOPES = frozenset({Scope.RFQS_READ, Scope.QUOTATIONS_WRITE})
 
 
+def _public_run(row) -> dict:
+    data = dict(row)
+    for field in ("request", "result"):
+        if isinstance(data.get(field), str):
+            data[field] = json.loads(data[field])
+    return data
+
+
 async def configure(db: asyncpg.Pool, business_id: UUID, agent_id: UUID,
                     body: ConfigurationInput) -> dict:
     async with db.acquire(timeout=5) as conn, conn.transaction():
@@ -58,7 +66,7 @@ async def enqueue(db: asyncpg.Pool, business_id: UUID, agent_id: UUID,
             if existing:
                 if json.loads(existing["request"]) != body.model_dump(mode="json"):
                     raise ApiError(409, "IDEMPOTENCY_CONFLICT", "The run key was already used with another request.")
-                return dict(existing)
+                return _public_run(existing)
         config = await conn.fetchrow(
             "SELECT id FROM public.agent_configuration_versions WHERE business_id=$1 AND agent_id=$2 "
             "ORDER BY version DESC LIMIT 1", business_id, agent_id)
@@ -69,7 +77,7 @@ async def enqueue(db: asyncpg.Pool, business_id: UUID, agent_id: UUID,
             "VALUES ($1,$2,$3,$4::jsonb,$5) RETURNING *",
             business_id, agent_id, config["id"], json.dumps(body.model_dump(mode="json")), key)
         await event(conn, row["id"], "queued")
-        return dict(row)
+        return _public_run(row)
 
 
 async def get(db: asyncpg.Pool, business_id: UUID, run_id: UUID) -> dict:
@@ -77,7 +85,7 @@ async def get(db: asyncpg.Pool, business_id: UUID, run_id: UUID) -> dict:
         "SELECT * FROM public.agent_runs WHERE id=$1 AND business_id=$2", run_id, business_id)
     if row is None:
         raise ApiError(404, "AGENT_RUN_NOT_FOUND", "Agent run was not found.")
-    return dict(row)
+    return _public_run(row)
 
 
 async def cancel(db: asyncpg.Pool, business_id: UUID, run_id: UUID) -> dict:
@@ -90,7 +98,7 @@ async def cancel(db: asyncpg.Pool, business_id: UUID, run_id: UUID) -> dict:
         if row is None:
             raise ApiError(404, "AGENT_RUN_NOT_FOUND", "Agent run was not found.")
         await event(conn, run_id, "cancel_requested")
-        return dict(row)
+        return _public_run(row)
 
 
 async def event(conn: asyncpg.Connection, run_id: UUID, kind: str, detail: dict | None = None):
@@ -110,7 +118,7 @@ async def claim(db: asyncpg.Pool) -> dict | None:
             "FROM candidate WHERE r.id=candidate.id RETURNING r.*")
         if row:
             await event(conn, row["id"], "claimed", {"attempt": row["attempt_count"]})
-        return dict(row) if row else None
+        return _public_run(row) if row else None
 
 
 async def _step(db: asyncpg.Pool, run_id: UUID, sequence: int, kind: str,
@@ -137,7 +145,7 @@ async def run_once(db: asyncpg.Pool, settings: Settings,
                                   run["agent_id"], run["business_id"])
         if not agent or agent["status"] != "active" or agent["hosting_mode"] != "hosted":
             raise RuntimeError("AGENT_INACTIVE")
-        request = RunInput.model_validate_json(run["request"])
+        request = RunInput.model_validate(run["request"])
         role = agent["role"]
         model_schema = BuyerPlan if role == "buyer" else SupplierPlan
         prompt = request.prompt

@@ -43,3 +43,12 @@ class PolicyDecision(BaseModel):
 
 
 PolicyAction = Literal["rfq_send", "negotiate", "po_create", "payment", "approval_decide"]
+
+
+class PolicyEvaluationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: PolicyAction
+    amount: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
+    category: str | None = Field(default=None, max_length=200)
+    supplier_business_id: UUID | None = None
+    round_number: int | None = Field(default=None, ge=1)

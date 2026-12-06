@@ -72,11 +72,14 @@ async def evaluate_and_record(db: asyncpg.Connection, business_id: UUID, action:
                               *, resource_type: str | None = None, resource_id: UUID | None = None,
                               amount: Decimal | None = None, category: str | None = None,
                               supplier_id: UUID | None = None, round_number: int | None = None,
-                              actor_type: str = "user") -> PolicyDecision:
+                              actor_type: str = "user",
+                              denial_db: asyncpg.Pool | None = None) -> PolicyDecision:
     policy = await active_policy(db, business_id)
     decision = evaluate(policy, action, amount=amount, category=category, supplier_id=supplier_id,
                         round_number=round_number, actor_type=actor_type)
-    await db.execute(
+    # A denied domain transaction rolls back. Record denial independently.
+    target = denial_db if denial_db is not None and not decision.allowed else db
+    await target.execute(
         "INSERT INTO public.policy_decisions "
         "(business_id,policy_version,action,resource_type,resource_id,allowed,approval_required,evaluated_rules) "
         "VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",

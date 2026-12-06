@@ -4,6 +4,7 @@ from typing import Literal
 
 import httpx
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -11,6 +12,7 @@ from app.core.config import Settings
 from app.core.database import Database, open_pool
 from app.core.errors import ErrorResponse, install_error_handlers
 from app.modules.identity.routes import router as identity_router
+from app.modules.identity.schemas import Scope
 from app.modules.identity.membership_routes import router as membership_router
 from app.modules.businesses.routes import me_router, router as businesses_router
 from app.modules.agents.routes import router as agents_router
@@ -63,6 +65,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with db.acquire(timeout=5) as connection:
             await connection.fetchval("SELECT 1")
         return HealthResponse(version=VERSION)
+
+    @app.get("/.well-known/oauth-protected-resource/mcp")
+    async def mcp_protected_resource_metadata():
+        if not settings.mcp_resource or not settings.mcp_oauth_issuer:
+            return JSONResponse(status_code=503, content={"error": "MCP OAuth is not configured"})
+        return {
+            "resource": settings.mcp_resource,
+            "authorization_servers": [str(settings.mcp_oauth_issuer).rstrip("/")],
+            "scopes_supported": [scope.value for scope in Scope],
+            "bearer_methods_supported": ["header"],
+        }
 
     app.include_router(identity_router, prefix="/api/v1")
     app.include_router(membership_router, prefix="/api/v1")

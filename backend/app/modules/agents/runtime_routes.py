@@ -1,4 +1,5 @@
 from typing import Annotated
+import json
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query
@@ -46,7 +47,20 @@ async def get_run(run_id: UUID, db: Database, identity: Read):
     events = await db.fetch(
         "SELECT id,event_type,detail,created_at FROM public.agent_run_events WHERE run_id=$1 ORDER BY id",
         run_id)
-    return {**row, "steps": [dict(step) for step in steps], "events": [dict(event) for event in events]}
+    normalized_steps = []
+    for step in steps:
+        item = dict(step)
+        for field in ("input", "output"):
+            if isinstance(item.get(field), str):
+                item[field] = json.loads(item[field])
+        normalized_steps.append(item)
+    normalized_events = []
+    for event in events:
+        item = dict(event)
+        if isinstance(item["detail"], str):
+            item["detail"] = json.loads(item["detail"])
+        normalized_events.append(item)
+    return {**row, "steps": normalized_steps, "events": normalized_events}
 
 
 @router.post("/runs/{run_id}/cancel")

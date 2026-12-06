@@ -74,6 +74,7 @@ class QuoteUpdate(BaseModel):
     delivery_eta: datetime | None = None
     valid_until: datetime | None = None
     terms: str | None = Field(default=None, max_length=4000)
+    items: list[QuoteItemInput] | None = Field(default=None, min_length=1, max_length=100)
 
 
 class NegotiateInput(BaseModel):

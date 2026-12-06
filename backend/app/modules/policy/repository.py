@@ -4,11 +4,21 @@ import asyncpg
 
 from app.core.errors import ApiError
 from app.modules.policy.engine import active_policy
+from app.modules.policy.engine import POLICY_FIELDS
 from app.modules.policy.schemas import PolicyUpdate, PolicyVersion
 
 FIELDS = ("max_auto_rfq_budget,max_auto_negotiation_budget,max_negotiation_rounds,"
           "require_human_po_approval,require_human_payment_approval,allowed_categories,"
           "allowed_supplier_business_ids,blocked_supplier_business_ids")
+
+
+async def get_version(db: asyncpg.Pool, business_id: UUID, version: int) -> PolicyVersion:
+    row = await db.fetchrow(
+        f"SELECT {POLICY_FIELDS} FROM public.policy_versions v "
+        "WHERE v.business_id=$1 AND v.version=$2", business_id, version, timeout=5)
+    if row is None:
+        raise ApiError(404, "POLICY_VERSION_NOT_FOUND", "Policy version was not found.")
+    return PolicyVersion(**dict(row))
 
 
 async def update(db: asyncpg.Pool, business_id: UUID, user_id: UUID,

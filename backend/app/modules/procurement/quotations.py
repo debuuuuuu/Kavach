@@ -143,13 +143,30 @@ async def update(db: asyncpg.Pool, context: BusinessContext, quote_id: UUID,
             raise ApiError(409, "QUOTE_NOT_EDITABLE", "Only a submitted supplier quotation can be edited.")
         if "valid_until" in changes and changes["valid_until"] <= datetime.now(UTC):
             raise ApiError(422, "QUOTE_EXPIRED", "Quotation validity must be in the future.")
+        items = changes.pop("items", None)
+        if "total_price" in changes and items is None:
+            raise ApiError(422, "PRICE_MISMATCH", "Price changes require updated quotation items.")
+        if items is not None:
+            if "total_price" not in changes or sum(
+                item["quantity"] * item["unit_price"] for item in items
+            ) != changes["total_price"]:
+                raise ApiError(422, "PRICE_MISMATCH", "Quotation total must equal the item totals.")
         keys = list(changes)
-        assignments = ",".join(f"{name}=${index}" for index, name in enumerate(keys, 3))
-        await conn.execute(
-            f"UPDATE public.quotations SET {assignments},updated_at=now() "
-            "WHERE id=$1 AND business_id=$2", quote_id, context.business_id,
-            *(changes[name] for name in keys),
-        )
+        if keys:
+            assignments = ",".join(f"{name}=${index}" for index, name in enumerate(keys, 3))
+            await conn.execute(
+                f"UPDATE public.quotations SET {assignments},updated_at=now() "
+                "WHERE id=$1 AND business_id=$2", quote_id, context.business_id,
+                *(changes[name] for name in keys),
+            )
+        if items is not None:
+            await conn.execute("DELETE FROM public.quotation_items WHERE quotation_id=$1", quote_id)
+            await conn.executemany(
+                "INSERT INTO public.quotation_items "
+                "(business_id,quotation_id,name,quantity,unit,unit_price) VALUES ($1,$2,$3,$4,$5,$6)",
+                [(context.business_id, quote_id, item["name"], item["quantity"],
+                  item["unit"], item["unit_price"]) for item in items],
+            )
         await audit_append(conn, context, "quotation.updated", "quotation", quote_id)
         await idempotency.finish(conn, context.business_id, f"quote.update:{quote_id}", key, quote_id)
         return await detail(conn, quote_id, context.business_id)

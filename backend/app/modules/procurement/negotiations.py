@@ -74,6 +74,7 @@ async def negotiate(db: asyncpg.Pool, context: BusinessContext, quote_id: UUID,
             resource_id=quote_id, amount=price, category=rfq["category"],
             supplier_id=quote["business_id"], round_number=round_number,
             actor_type=context.actor_type,
+            denial_db=db,
         )
         if not decision.allowed:
             raise ApiError(403, "POLICY_DENIED", "Negotiation is blocked by business policy.")

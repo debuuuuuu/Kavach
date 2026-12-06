@@ -57,7 +57,7 @@ def test_hosted_agents_complete_transaction_and_recover():
             assert await runtime.run_once(db, None, Provider(buyer_output)) == queued["id"]
             completed = await runtime.get(db, buyer, queued["id"])
             assert completed["status"] == "completed"
-            rfq_id = __import__("json").loads(completed["result"])["resource_id"]
+            rfq_id = completed["result"]["resource_id"]
             inbound = await conn.fetchval(
                 "SELECT count(*) FROM public.rfq_recipients WHERE rfq_id=$1 AND status='sent'",
                 __import__("uuid").UUID(rfq_id))

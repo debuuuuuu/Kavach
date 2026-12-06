@@ -158,6 +158,7 @@ async def send(db: asyncpg.Pool, context: BusinessContext, rfq_id: UUID,
                 conn, context.business_id, "rfq_send", resource_type="rfq", resource_id=rfq_id,
                 amount=row["budget_limit"], category=row["category"], supplier_id=supplier_id,
                 actor_type=context.actor_type,
+                denial_db=db,
             )
             if not decision.allowed:
                 raise ApiError(403, "POLICY_DENIED", "RFQ dispatch is blocked by business policy.")

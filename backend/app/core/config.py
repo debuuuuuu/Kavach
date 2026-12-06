@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     frontend_url: AnyHttpUrl = AnyHttpUrl("http://localhost:3000")
     cors_origins: str | None = None
     mcp_public_url: AnyHttpUrl | None = None
+    mcp_oauth_issuer: AnyHttpUrl | None = None
+    mcp_oauth_jwks_url: AnyHttpUrl | None = None
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
 
@@ -26,6 +28,20 @@ class Settings(BaseSettings):
     def allowed_origins(self) -> list[str]:
         value = self.cors_origins if self.cors_origins is not None else str(self.frontend_url)
         return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+
+    @property
+    def mcp_resource(self) -> str | None:
+        return str(self.mcp_public_url).rstrip("/") if self.mcp_public_url else None
+
+    @property
+    def mcp_metadata_url(self) -> str | None:
+        if self.mcp_public_url is None:
+            return None
+        url = self.mcp_public_url
+        origin = f"{url.scheme}://{url.host}"
+        if url.port:
+            origin += f":{url.port}"
+        return origin + "/.well-known/oauth-protected-resource/mcp"
 
     @model_validator(mode="after")
     def validate_configuration(self) -> Self:
@@ -37,4 +53,8 @@ class Settings(BaseSettings):
             url = AnyHttpUrl(origin)
             if url.path not in (None, "/") or url.query is not None or url.fragment is not None or url.username is not None:
                 raise ValueError("CORS_ORIGINS must contain HTTP(S) origins")
+        if (self.mcp_oauth_issuer is None) != (self.mcp_oauth_jwks_url is None):
+            raise ValueError("MCP_OAUTH_ISSUER and MCP_OAUTH_JWKS_URL must be configured together")
+        if self.mcp_oauth_issuer and self.mcp_public_url is None:
+            raise ValueError("MCP_PUBLIC_URL is required for OAuth protected resources")
         return self

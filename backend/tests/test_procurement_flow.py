@@ -13,7 +13,7 @@ from app.modules.identity.auth import BusinessContext
 from app.modules.identity.schemas import Scope
 from app.modules.procurement import approvals, negotiations, quotations, rfqs
 from app.modules.procurement.schemas import (
-    NegotiateInput, QuoteItemInput, QuoteSubmit, RfqCreate, RfqItemInput, RfqSend,
+    NegotiateInput, QuoteItemInput, QuoteSubmit, QuoteUpdate, RfqCreate, RfqItemInput, RfqSend,
 )
 
 
@@ -81,6 +81,16 @@ def test_live_buyer_to_supplier_order_and_isolation():
                 items=[QuoteItemInput(name="Onions", quantity=Decimal("50"), unit="kg",
                                       unit_price=Decimal("38"))],
             ), "quote-onions")
+            with pytest.raises(ApiError) as invalid_price:
+                await quotations.update(db, supplier, quote["id"],
+                                        QuoteUpdate(total_price=Decimal("1")), "bad-price")
+            assert invalid_price.value.status == 422
+            updated = await quotations.update(db, supplier, quote["id"], QuoteUpdate(
+                total_price=Decimal("1900"),
+                items=[QuoteItemInput(name="Onions", quantity=Decimal("50"), unit="kg",
+                                      unit_price=Decimal("38"))],
+            ), "update-onions")
+            assert updated["total_price"] == 1900
             comparison = await quotations.compare(db, draft["id"], buyer_id)
             assert comparison["recommended_quotation_id"] == quote["id"]
             with pytest.raises(ApiError):

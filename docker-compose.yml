@@ -41,6 +41,50 @@ services:
     networks:
       - kavach-network
 
+  outbox-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    command: ["python", "-m", "app.scripts.outbox_worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL}}
+      SUPABASE_URL: ${DOCKER_SUPABASE_URL:-${SUPABASE_URL}}
+    volumes:
+      - ./backend:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - kavach-network
+
+  agent-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    command: ["python", "-m", "app.scripts.agent_worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-${DATABASE_URL}}
+      SUPABASE_URL: ${DOCKER_SUPABASE_URL:-${SUPABASE_URL}}
+    volumes:
+      - ./backend:/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - kavach-network
+
   frontend:
     build:
       context: ./frontend
