@@ -14,7 +14,7 @@ async def list_for_user(db: asyncpg.Pool, user_id: UUID):
     return await db.fetch(
         f"SELECT {fields} FROM public.business_memberships AS m "
         "JOIN public.businesses AS b ON b.id = m.business_id "
-        "WHERE m.user_id = $1 ORDER BY b.created_at DESC, b.id DESC",
+        "WHERE m.user_id = $1 AND m.status = 'active' ORDER BY b.created_at DESC, b.id DESC",
         user_id, timeout=5,
     )
 
@@ -26,7 +26,7 @@ async def create(db: asyncpg.Pool, user_id: UUID, data: dict):
             f"VALUES ($1,$2,$3,$4,$5,$6) RETURNING {FIELDS}",
             *(data[k] for k in ("name", "category", "description", "location", "contact_email", "capabilities")),
         )
-        await conn.execute("INSERT INTO public.business_memberships (business_id, user_id) VALUES ($1,$2)", row["id"], user_id)
+        await conn.execute("INSERT INTO public.business_memberships (business_id, user_id, role) VALUES ($1,$2,'owner')", row["id"], user_id)
         await conn.execute(
             "INSERT INTO public.audit_logs (business_id, actor_type, actor_id, action, resource_type, resource_id) "
             "VALUES ($1,'user',$2,'business.created','business',$1)", row["id"], user_id,

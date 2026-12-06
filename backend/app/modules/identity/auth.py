@@ -11,6 +11,7 @@ from app.core.database import Database
 from app.core.errors import ApiError
 from app.modules.identity import repository
 from app.modules.identity.keys import KEY_PATTERN, hash_key
+from app.modules.identity.permissions import scopes_for_role
 from app.modules.identity.schemas import Scope
 
 Bearer = Annotated[HTTPAuthorizationCredentials | None, Security(HTTPBearer(auto_error=False))]
@@ -21,6 +22,12 @@ BusinessHeader = Annotated[str | None, Header(alias="X-Business-Id")]
 class UserSession:
     user_id: UUID
     business_id: UUID
+
+
+@dataclass(frozen=True)
+class VerifiedUser:
+    user_id: UUID
+    email: str | None
 
 
 @dataclass(frozen=True)
@@ -49,7 +56,7 @@ def require_business(requested: UUID, authenticated: UUID) -> None:
         raise ApiError(403, "BUSINESS_ACCESS_DENIED", "Access to this business is denied.")
 
 
-async def verify_user(request: Request, token: str) -> UUID:
+async def verify_user_profile(request: Request, token: str) -> VerifiedUser:
     try:
         response = await request.app.state.auth_client.get(
             "/auth/v1/user",
@@ -67,7 +74,12 @@ async def verify_user(request: Request, token: str) -> UUID:
         raise ApiError(503, "AUTH_UNAVAILABLE", "The authentication service is unavailable.") from exc
     if user.get("role") != "authenticated" or user.get("is_anonymous", False):
         raise invalid_credentials()
-    return user_id
+    email = user.get("email")
+    return VerifiedUser(user_id, email.strip().lower() if isinstance(email, str) and email.strip() else None)
+
+
+async def verify_user(request: Request, token: str) -> UUID:
+    return (await verify_user_profile(request, token)).user_id
 
 
 async def require_verified_user(request: Request, bearer: Bearer) -> UUID:
@@ -94,8 +106,8 @@ async def authenticate_business(
     token = bearer.credentials
     if not token.startswith("kav_"):
         session = await require_user_session(request, bearer, business_header)
-        await repository.require_membership(db, session.business_id, session.user_id)
-        return BusinessContext(session.business_id, frozenset(Scope), user_id=session.user_id)
+        role = await repository.require_membership(db, session.business_id, session.user_id)
+        return BusinessContext(session.business_id, scopes_for_role(role), user_id=session.user_id)
 
     match = KEY_PATTERN.fullmatch(token)
     if match is None:

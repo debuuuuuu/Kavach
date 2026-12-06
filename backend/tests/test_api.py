@@ -81,6 +81,7 @@ def context(monkeypatch):
     async def membership(db, tenant, member):
         if (tenant, member) != (business, user):
             raise ApiError(403, "BUSINESS_ACCESS_DENIED", "Access to this business is denied.")
+        return "owner"
 
     async def insert(db, tenant, member, name, prefix, digest, scopes, expires_at):
         await membership(db, tenant, member)
@@ -296,6 +297,22 @@ def test_my_businesses_requires_verified_dashboard_jwt(context, monkeypatch):
     assert client.get(path, headers=bearer("outage")).status_code == 503
     key = issue(client, business, ["businesses:read"])["plaintext_key"]
     assert client.get(path, headers=bearer(key)).status_code == 401
+
+
+def test_viewer_session_cannot_update_business_or_agents(context, monkeypatch):
+    client, business, _, _, _, _, _ = context
+
+    async def viewer_membership(db, tenant, user):
+        assert tenant == business
+        return "viewer"
+
+    monkeypatch.setattr(repository, "require_membership", viewer_membership)
+    headers = bearer("session", business)
+    assert client.patch(f"/api/v1/businesses/{business}", headers=headers,
+                        json={"name": "Forbidden"}).status_code == 403
+    assert client.post("/api/v1/agents", headers=headers, json={
+        "name": "Forbidden", "role": "buyer", "hosting_mode": "hosted",
+    }).status_code == 403
 
 
 def test_my_businesses_zero_one_many_and_user_isolation(context, monkeypatch):

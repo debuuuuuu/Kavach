@@ -51,7 +51,7 @@ def test_postgres_key_lifecycle_and_constraints():
             assert await conn.fetchval("SELECT require_human_po_approval FROM public.policies WHERE business_id = $1", buyer)
             user = await conn.fetchval("INSERT INTO auth.users (id) VALUES ($1) RETURNING id", uuid4())
             await conn.executemany(
-                "INSERT INTO public.business_memberships (business_id, user_id) VALUES ($1, $2)",
+                "INSERT INTO public.business_memberships (business_id, user_id, role) VALUES ($1, $2, 'owner')",
                 [(buyer, user), (supplier, user)],
             )
             prefix, raw = generate_key()
