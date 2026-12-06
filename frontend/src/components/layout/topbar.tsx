@@ -8,8 +8,9 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { anyMocked, config } from "@/lib/config";
-import { healthApi } from "@/lib/api";
+import { businessesApi, healthApi } from "@/lib/api";
 import { useApi } from "@/lib/hooks/use-api";
+import { getSession } from "@/lib/session";
 import { NAV_ITEMS, isActive } from "./nav-config";
 import { SidebarBrand, SidebarFooter, SidebarNav } from "./sidebar";
 
@@ -33,13 +34,16 @@ export function Topbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const current = NAV_ITEMS.find((i) => isActive(pathname, i.href));
+  const businessId = getSession().businessId;
+  const biz = useApi(() => businessesApi.get(businessId), [businessId]);
+  const bizName = biz.data?.name ?? "Kavach Demo";
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-paper/85 px-4 backdrop-blur-md sm:px-6" data-testid="app-topbar">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} data-testid="mobile-nav-toggle" aria-label="Open navigation">
         <Menu />
       </Button>
       <div className="flex min-w-0 items-center gap-2 text-sm">
-        <span className="hidden text-slate-500 sm:inline">Spice Route Bistro</span>
+        <span className="hidden max-w-[200px] truncate text-slate-500 sm:inline" data-testid="topbar-business-name">{bizName}</span>
         <span className="hidden text-slate-700 sm:inline">/</span>
         <span className="truncate font-medium text-slate-100" data-testid="topbar-page-title">{current?.label ?? "Kavach"}</span>
       </div>
@@ -48,11 +52,13 @@ export function Topbar() {
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
-                <Badge tone="warning" data-testid="mock-data-badge">{config.allMocked ? "Mock data" : "Partial mock data"}</Badge>
+                <Badge tone="warning" data-testid="mock-data-badge">{config.allMocked ? "Mock data" : "Hybrid · Simulated procurement"}</Badge>
               </span>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs">
-              Backend endpoints are not live yet. Responses come from src/lib/mocks and follow docs/api-contract.md.
+              {config.allMocked
+                ? "All endpoints are simulated via src/lib/mocks."
+                : `Live: businesses, agents, api-keys, health. Simulated via src/lib/mocks: ${config.mockedResources.join(", ")}.`}
             </TooltipContent>
           </Tooltip>
         )}

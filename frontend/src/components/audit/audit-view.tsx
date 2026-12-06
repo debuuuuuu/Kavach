@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/shared/page-header";
 import { FilterSelect, SearchInput } from "@/components/shared/filters";
-import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
+import { EmptyState, ErrorState, ListSkeleton, SimulatedNotice } from "@/components/shared/states";
+import { isMocked } from "@/lib/config";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Mono } from "@/components/shared/copy";
 import { PayloadDialog } from "./payload-dialog";
@@ -57,6 +58,7 @@ export function AuditView() {
           </>
         }
       />
+      {isMocked("/audit-logs") && <SimulatedNotice area="Audit history" />}
 
       <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
         <SearchInput value={action} onChange={resetPage(setAction)} placeholder="Filter by action, e.g. rfq.sent" testId="audit-action-filter" className="lg:w-64" />

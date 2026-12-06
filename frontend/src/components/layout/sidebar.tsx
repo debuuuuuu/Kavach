@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
+import { businessesApi } from "@/lib/api";
+import { useApi } from "@/lib/hooks/use-api";
+import { getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { KavachMark } from "./kavach-mark";
 import { NAV_GROUPS, NAV_ITEMS, isActive } from "./nav-config";
@@ -60,12 +63,22 @@ export function SidebarBrand() {
 }
 
 export function SidebarFooter() {
+  const businessId = getSession().businessId;
+  const { data } = useApi(() => businessesApi.get(businessId), [businessId]);
+  const name = data?.name ?? "Kavach Demo Business";
+  const subtitle = data ? `${data.location} · ${data.category}` : "Active workspace";
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "KV";
   return (
     <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-paper p-2.5" data-testid="sidebar-business-card">
-      <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#FCA598] bg-coral-soft text-xs font-bold text-[#991B1B] shadow-candy">SR</div>
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#FCA598] bg-coral-soft text-xs font-bold text-[#991B1B] shadow-candy">{initials}</div>
       <div className="min-w-0 leading-tight">
-        <p className="truncate text-xs font-medium text-slate-100">Spice Route Bistro</p>
-        <p className="truncate text-[11px] text-slate-500">Bengaluru · Buyer</p>
+        <p className="truncate text-xs font-medium text-slate-100" data-testid="sidebar-business-name">{name}</p>
+        <p className="truncate text-[11px] text-slate-500">{subtitle}</p>
       </div>
     </div>
   );

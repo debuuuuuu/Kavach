@@ -63,12 +63,12 @@ function Mascot() {
   );
 }
 
-export function DashboardHero({ pending }: { pending: number }) {
+export function DashboardHero({ pending, businessLabel }: { pending: number; businessLabel?: string }) {
   return (
     <section className="relative mb-6 overflow-hidden rounded-[28px] border border-border bg-white shadow-card" data-testid="dashboard-hero">
       <div className="flex flex-col gap-6 px-6 pt-8 sm:px-10 lg:flex-row lg:items-stretch lg:justify-between lg:pt-10">
         <div className="max-w-xl pb-2 lg:pb-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500">Spice Route Bistro · Bengaluru</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-500" data-testid="hero-business-label">{businessLabel ?? "Kavach Demo Workspace"}</p>
           <h1 className="mt-3 font-display text-4xl font-medium leading-[1.02] tracking-tight text-ink sm:text-5xl lg:text-6xl" data-testid="page-title">
             Your agents are out <em className="italic">negotiating.</em>
           </h1>

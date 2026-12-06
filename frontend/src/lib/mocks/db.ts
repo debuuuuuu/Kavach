@@ -1,10 +1,12 @@
 // MOCK DATA ONLY — in-memory fixtures used while backend endpoints are not implemented.
 // Shapes mirror docs/api-contract.md. Never import this file from UI components.
+import { config } from "@/lib/config";
 import type {
   Agent, ApiKey, Approval, AuditLog, Business, NegotiationRound, Policy, PurchaseOrder, Quotation, Rfq,
 } from "@/lib/schemas";
 
-export const ME = "b1000000-0000-4000-8000-000000000001";
+export const LEGACY_ME = "b1000000-0000-4000-8000-000000000001";
+export const ME = config.defaultBusinessId || LEGACY_ME;
 
 const H = 3600_000;
 const D = 24 * H;

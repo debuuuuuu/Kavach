@@ -25,7 +25,7 @@ export function BusinessDetailSheet({ business, onClose }: { business: Business 
             </div>
             <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
               <div><dt className="text-xs text-slate-500">Location</dt><dd className="mt-1 flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-slate-500" />{business.location}</dd></div>
-              <div><dt className="text-xs text-slate-500">Contact</dt><dd className="mt-1 flex items-center gap-1.5 truncate"><Mail className="h-3.5 w-3.5 text-slate-500" />{business.contact_email ?? "—"}</dd></div>
+              <div><dt className="text-xs text-slate-500">Contact</dt><dd className="mt-1 flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" /><span className="min-w-0 break-all">{business.contact_email ?? "—"}</span></dd></div>
               <div><dt className="text-xs text-slate-500">Joined</dt><dd className="mt-1">{formatDate(business.created_at)}</dd></div>
               <div><dt className="text-xs text-slate-500">Business ID</dt><dd className="mt-1"><Mono>{business.id.slice(0, 18)}…</Mono></dd></div>
             </dl>

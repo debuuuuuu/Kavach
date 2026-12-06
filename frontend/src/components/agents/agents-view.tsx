@@ -33,7 +33,7 @@ export function AgentsView() {
   const dq = useDebounced(q);
 
   const agents = useApi(() => agentsApi.list({ q: dq, role: role === "all" ? undefined : role, status, business_id: mine ? me : undefined }), [dq, role, status, mine]);
-  const businesses = useApi(() => businessesApi.list({ limit: 200 }), []);
+  const businesses = useApi(() => businessesApi.list({ limit: 100 }), []);
   const bizName = useMemo(() => new Map(businesses.data?.items.map((b) => [b.id, b.name]) ?? []), [businesses.data]);
   const selected = agents.data?.items.find((a) => a.id === selectedId) ?? null;
 

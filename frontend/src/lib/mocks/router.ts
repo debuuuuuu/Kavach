@@ -1,13 +1,20 @@
 // MOCK ROUTER — emulates the documented /api/v1 endpoints in-memory. Only routes from
 // docs/api-contract.md are implemented; anything else returns 404 like the real API would.
 import type { RawResponse } from "@/lib/api/client";
-import type { Approval, AuditLog, NegotiationRound, PolicyCheck, Quotation, Rfq } from "@/lib/schemas";
+import type { ApiKey, Approval, AuditLog, NegotiationRound, PolicyCheck, Quotation, Rfq } from "@/lib/schemas";
 import { getSession } from "@/lib/session";
-import { db } from "./db";
+import { db, ME } from "./db";
 
-type Body = Record<string, any> | undefined;
+type Body = Record<string, unknown> | undefined;
 type Ctx = { params: string[]; query: URLSearchParams; body: Body; me: string };
 type Handler = (ctx: Ctx) => RawResponse;
+
+const stripBusinessId = <T extends { business_id: string }>({ business_id, ...rest }: T): Omit<T, "business_id"> => {
+  void business_id;
+  return rest;
+};
+
+const isMe = (id: string | null | undefined, me: string) => id === me || id === ME;
 
 const ok = (body: unknown, status = 200): RawResponse => ({ status, body });
 const fail = (status: number, code: string, message: string, details: Record<string, unknown> = {}): RawResponse => ({
@@ -145,15 +152,16 @@ const routes: [string, RegExp, Handler][] = [
 
   ["GET", /^\/businesses\/([^/]+)\/api-keys$/, ({ params, me }) => {
     if (params[0] !== me) return fail(403, "FORBIDDEN", "Not your business.");
-    const items = db.apiKeys.filter((k) => k.business_id === me).map(({ business_id: _b, ...k }) => k);
+    const items = db.apiKeys.filter((k) => k.business_id === me).map(stripBusinessId);
     return ok({ items, total: items.length });
   }],
   ["POST", /^\/businesses\/([^/]+)\/api-keys$/, ({ params, body, me }) => {
     if (params[0] !== me) return fail(403, "FORBIDDEN", "Not your business.");
     const prefix = `kav_live_${randHex(6)}`;
+    const expiresInDays = Number(body!.expires_in_days ?? 30);
     const key = {
-      id: uid(), business_id: me, name: body!.name, prefix, scopes: body!.scopes,
-      expires_at: new Date(Date.now() + body!.expires_in_days * 86400_000).toISOString(), revoked_at: null, last_used_at: null, created_at: now(),
+      id: uid(), business_id: me, name: String(body!.name), prefix, scopes: body!.scopes as ApiKey["scopes"],
+      expires_at: new Date(Date.now() + expiresInDays * 86400_000).toISOString(), revoked_at: null, last_used_at: null, created_at: now(),
     };
     db.apiKeys.unshift(key);
     audit({ actor_type: "user", actor_name: "Operator", action: "api_key.created", resource_type: "api_key", resource_id: key.id, outcome: "success", metadata: { name: key.name, scopes: key.scopes } });
@@ -164,8 +172,7 @@ const routes: [string, RegExp, Handler][] = [
     if (!key) return fail(404, "NOT_FOUND", "API key not found.");
     key.revoked_at = now();
     audit({ actor_type: "user", actor_name: "Operator", action: "api_key.revoked", resource_type: "api_key", resource_id: key.id, outcome: "success", metadata: { prefix: key.prefix } });
-    const { business_id: _b, ...rest } = key;
-    return ok(rest);
+    return ok(stripBusinessId(key));
   }],
 
   ["GET", /^\/agents$/, ({ query }) => {
@@ -208,7 +215,7 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/rfqs$/, ({ query, me }) => {
     const direction = query.get("direction") ?? "outbound";
     const items = db.rfqs
-      .filter((r) => (direction === "inbound" ? r.recipients.some((x) => x.business_id === me) : r.business_id === me))
+      .filter((r) => (direction === "inbound" ? r.recipients.some((x) => isMe(x.business_id, me)) : isMe(r.business_id, me)))
       .map((r) => ({ ...r, quotation_count: db.quotations.filter((q) => q.rfq_id === r.id).length }))
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
     return ok({ items, total: items.length });
@@ -239,7 +246,7 @@ const routes: [string, RegExp, Handler][] = [
       audit({ actor_type: "system", actor_name: "Policy Engine", action: "policy.evaluated", resource_type: "rfq", resource_id: rfq.id, outcome: "blocked", metadata: { rule: "max_auto_rfq_budget", limit: db.policy.max_auto_rfq_budget, value: rfq.budget_limit } });
       return fail(422, "POLICY_BUDGET_EXCEEDED", `RFQ budget exceeds the auto-dispatch limit of ₹${db.policy.max_auto_rfq_budget.toLocaleString("en-IN")}.`);
     }
-    rfq.recipients = (body!.supplier_business_ids as string[]).map((id) => ({ business_id: id, business_name: bizName(id), status: "pending" }));
+    rfq.recipients = (body!.supplier_business_ids as string[]).map((id) => ({ business_id: id, business_name: bizName(id) ?? "Verified Network Supplier", status: "pending" }));
     rfq.status = "sent";
     audit({ actor_type: "system", actor_name: "Policy Engine", action: "policy.evaluated", resource_type: "rfq", resource_id: rfq.id, outcome: "allowed", metadata: { rule: "max_auto_rfq_budget", limit: db.policy.max_auto_rfq_budget, value: rfq.budget_limit } });
     audit({ actor_type: "user", actor_name: "Operator", action: "rfq.sent", resource_type: "rfq", resource_id: rfq.id, outcome: "success", metadata: { recipients: rfq.recipients.length } });
@@ -270,10 +277,13 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/rfqs\/([^/]+)\/quotations$/, ({ params, body, me }) => {
     const rfq = findRfq(params[0]);
     if (!rfq) return fail(404, "NOT_FOUND", "RFQ not found.");
-    if (!rfq.recipients.some((r) => r.business_id === me)) return fail(403, "FORBIDDEN", "Your business was not invited to this RFQ.");
-    const quote: Quotation = { id: uid(), rfq_id: rfq.id, supplier_business_id: me, supplier_business_name: bizName(me), status: "submitted", created_at: now(), ...(body as any) };
+    if (!rfq.recipients.some((r) => isMe(r.business_id, me))) return fail(403, "FORBIDDEN", "Your business was not invited to this RFQ.");
+    const quote: Quotation = {
+      ...(body as Omit<Quotation, "id" | "rfq_id" | "supplier_business_id" | "supplier_business_name" | "status" | "created_at">),
+      id: uid(), rfq_id: rfq.id, supplier_business_id: me, supplier_business_name: bizName(me) ?? "Your Business", status: "submitted", created_at: now(),
+    };
     db.quotations.push(quote);
-    rfq.recipients = rfq.recipients.map((r) => (r.business_id === me ? { ...r, status: "quoted" } : r));
+    rfq.recipients = rfq.recipients.map((r) => (isMe(r.business_id, me) ? { ...r, status: "quoted" } : r));
     audit({ actor_type: "user", actor_name: "Operator", action: "quotation.submitted", resource_type: "quotation", resource_id: quote.id, outcome: "success", metadata: { rfq_id: rfq.id, total_price: quote.total_price } });
     return ok(quote, 201);
   }],
@@ -285,7 +295,7 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/quotations\/([^/]+)\/negotiate$/, ({ params, body }) => {
     const quote = findQuote(params[0]);
     if (!quote) return fail(404, "NOT_FOUND", "Quotation not found.");
-    return negotiateRound(quote, body as any, "Operator");
+    return negotiateRound(quote, body as { proposed_price?: number; message: string; action: string }, "Operator");
   }],
   ["GET", /^\/quotations\/([^/]+)\/negotiations$/, ({ params }) => {
     const items = db.negotiations.filter((n) => n.quotation_id === params[0]).sort((a, b) => a.round_number - b.round_number);
@@ -328,7 +338,7 @@ const routes: [string, RegExp, Handler][] = [
     const quote = findQuote(a.quotation_id);
     if (a.rfq_id && db.purchaseOrders.some((p) => p.rfq_id === a.rfq_id)) return fail(409, "RFQ_ALREADY_AWARDED", "A purchase order already exists for this RFQ.");
     const poId = uid();
-    a.status = "approved"; a.decided_at = now(); a.decided_by = "Operator"; a.comment = body?.comment || null; a.purchase_order_id = poId;
+    a.status = "approved"; a.decided_at = now(); a.decided_by = "Operator"; a.comment = typeof body?.comment === "string" && body.comment ? body.comment : null; a.purchase_order_id = poId;
     const logId = uid();
     db.purchaseOrders.unshift({
       id: poId, po_number: `PO-2026-${String(42 + db.purchaseOrders.length).padStart(4, "0")}`, rfq_id: a.rfq_id ?? "", quotation_id: a.quotation_id, approval_id: a.id,
@@ -346,7 +356,7 @@ const routes: [string, RegExp, Handler][] = [
     const a = db.approvals.find((x) => x.id === params[0]);
     if (!a) return fail(404, "NOT_FOUND", "Approval not found.");
     if (a.status !== "pending") return fail(409, "ALREADY_DECIDED", `Approval is already ${a.status}.`);
-    a.status = "rejected"; a.decided_at = now(); a.decided_by = "Operator"; a.reason = body?.reason ?? null;
+    a.status = "rejected"; a.decided_at = now(); a.decided_by = "Operator"; a.reason = typeof body?.reason === "string" ? body.reason : null;
     const quote = findQuote(a.quotation_id);
     if (quote) quote.status = "rejected";
     audit({ actor_type: "user", actor_name: "Operator", action: "approval.rejected", resource_type: "approval", resource_id: a.id, outcome: "success", metadata: { reason: a.reason } });

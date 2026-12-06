@@ -1,9 +1,23 @@
 "use client";
 
-import { AlertTriangle, Inbox, RotateCw } from "lucide-react";
+import { AlertTriangle, FlaskConical, Inbox, RotateCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+
+export function SimulatedNotice({ area }: { area: string }) {
+  return (
+    <div
+      className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-400/40 bg-[#FEF3C7]/70 px-3.5 py-2 text-xs text-[#78350F]"
+      data-testid="simulated-mode-notice"
+    >
+      <FlaskConical className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+      <span>
+        <strong>Simulated demo data:</strong> {area} runs in the browser mock router (<code>src/lib/mocks</code>) and is not persisted to Supabase. Business Network, Agent Registry, and API Keys are live.
+      </span>
+    </div>
+  );
+}
 
 export function EmptyState({ title, description, icon: Icon = Inbox, action, testId }: { title: string; description?: string; icon?: LucideIcon; action?: React.ReactNode; testId?: string }) {
   return (

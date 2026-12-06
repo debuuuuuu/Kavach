@@ -47,6 +47,14 @@ COPY . .
 RUN yarn build
 
 # -----------------------------------------------------------------------------
+# Production dependencies (reuses deps Yarn cache offline, no devDependencies)
+# -----------------------------------------------------------------------------
+FROM deps AS prod-deps
+
+RUN rm -rf node_modules \
+    && yarn install --frozen-lockfile --production --ignore-scripts --offline
+
+# -----------------------------------------------------------------------------
 # Production runtime (non-root, production dependencies only)
 # -----------------------------------------------------------------------------
 FROM node:22-alpine AS production
@@ -65,10 +73,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 COPY --from=builder --chown=nextjs:nodejs /app/yarn.lock ./yarn.lock
 COPY --from=builder --chown=nextjs:nodejs /app/next.config.mjs ./next.config.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
-
-RUN yarn install --frozen-lockfile --production --ignore-scripts \
-    && yarn cache clean \
-    && chown -R nextjs:nodejs /app/node_modules
+COPY --from=prod-deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 USER nextjs
 

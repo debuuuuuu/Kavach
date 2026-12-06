@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/shared/page-header";
 import { SegmentedControl } from "@/components/shared/filters";
-import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
+import { EmptyState, ErrorState, ListSkeleton, SimulatedNotice } from "@/components/shared/states";
+import { isMocked } from "@/lib/config";
 import { PurchaseOrdersTable } from "./purchase-orders-table";
 import { RfqDetail } from "./rfq-detail";
 import { RfqForm } from "./rfq-form";
@@ -42,6 +43,7 @@ export function ProcurementView() {
         description="Create RFQs, dispatch them to suppliers, compare quotations and negotiate within policy."
         actions={<Button onClick={() => setCreateOpen(true)} data-testid="new-rfq-btn"><Plus /> New RFQ</Button>}
       />
+      {isMocked("/rfqs") && <SimulatedNotice area="RFQs, quotations, negotiation, and purchase orders" />}
       <Tabs defaultValue="rfqs">
         <TabsList>
           <TabsTrigger value="rfqs" data-testid="procurement-tab-rfqs">RFQs</TabsTrigger>

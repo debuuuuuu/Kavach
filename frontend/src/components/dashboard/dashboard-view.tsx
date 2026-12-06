@@ -12,14 +12,17 @@ import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states
 import { StatusBadge } from "@/components/shared/status-badge";
 import { AuditFeed } from "@/components/audit/audit-feed";
 import { RfqForm } from "@/components/procurement/rfq-form";
-import { agentsApi, approvalsApi, auditApi, purchaseOrdersApi, rfqsApi } from "@/lib/api";
+import { agentsApi, approvalsApi, auditApi, businessesApi, purchaseOrdersApi, rfqsApi } from "@/lib/api";
 import { useApi } from "@/lib/hooks/use-api";
+import { getSession } from "@/lib/session";
 import { formatMoney, timeAgo } from "@/lib/format";
 
 const INACTIVE_RFQ = ["draft", "awarded", "closed", "cancelled"];
 
 export function DashboardView() {
   const router = useRouter();
+  const me = getSession().businessId;
+  const biz = useApi(() => businessesApi.get(me), [me]);
   const rfqs = useApi(() => rfqsApi.list("outbound"), []);
   const approvals = useApi(() => approvalsApi.list("pending"), []);
   const agents = useApi(() => agentsApi.list({ status: "active" }), []);
@@ -27,10 +30,11 @@ export function DashboardView() {
   const audit = useApi(() => auditApi.list({ limit: 7 }), []);
 
   const activeRfqs = rfqs.data?.items.filter((r) => !INACTIVE_RFQ.includes(r.status)) ?? [];
+  const businessLabel = biz.data ? `${biz.data.name} · ${biz.data.location}` : undefined;
 
   return (
     <>
-      <DashboardHero pending={approvals.data?.total ?? 0} />
+      <DashboardHero pending={approvals.data?.total ?? 0} businessLabel={businessLabel} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard index={0} testId="kpi-active-rfqs" label="Active RFQs" icon={FileText} loading={rfqs.loading} value={activeRfqs.length} hint={`${rfqs.data?.total ?? 0} total outbound`} />

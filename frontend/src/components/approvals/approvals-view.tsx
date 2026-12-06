@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
 import { SegmentedControl } from "@/components/shared/filters";
-import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
+import { EmptyState, ErrorState, ListSkeleton, SimulatedNotice } from "@/components/shared/states";
+import { isMocked } from "@/lib/config";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ApprovalDetail } from "./approval-detail";
 import { DecisionDialog, type Decision } from "./decision-dialog";
@@ -61,6 +62,7 @@ export function ApprovalsView() {
   return (
     <>
       <PageHeader title="Approvals" description="Human-in-the-loop review for purchases that policy will not let agents finalise on their own." />
+      {(isMocked("/approvals") || isMocked("/policies")) && <SimulatedNotice area="Approvals and policy guardrails" />}
       <PolicyStrip />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
         <Card className="h-fit overflow-hidden">
