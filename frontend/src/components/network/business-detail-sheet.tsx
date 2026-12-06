@@ -5,16 +5,16 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ListSkeleton } from "@/components/shared/states";
 import { Mono } from "@/components/shared/copy";
+import { useAuth } from "@/components/auth/auth-provider";
 import { agentsApi } from "@/lib/api";
-import { canReadResource } from "@/lib/config";
+import { config } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
-import { useSession } from "@/lib/session";
 import { formatDate, humanize } from "@/lib/format";
 import type { Business } from "@/lib/schemas";
 
 export function BusinessDetailSheet({ business, onClose }: { business: Business | null; onClose: () => void }) {
-  const session = useSession();
-  const canReadAgents = canReadResource("/agents", session.accessToken);
+  const { activeBusiness } = useAuth();
+  const canReadAgents = Boolean(activeBusiness?.id) || config.allMocked;
   const agents = useApi(
     () => (business ? agentsApi.list({ business_id: business.id }) : Promise.resolve(null)),
     [business?.id],

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { config, isMocked } from "@/lib/config";
-import { getSession } from "@/lib/session";
+import { getAccessToken, getSession, notifyAuthExpired, refreshAccessToken } from "@/lib/session";
 import { ApiErrorEnvelopeSchema } from "@/lib/schemas/common";
 
 export class ApiError extends Error {
@@ -24,6 +24,7 @@ export type RequestOptions<S extends z.ZodTypeAny> = {
   body?: unknown;
   schema: S;
   signal?: AbortSignal;
+  omitBusinessHeader?: boolean;
 };
 
 export type RawResponse = { status: number; body: unknown };
@@ -37,21 +38,59 @@ function toSearch(query?: Query) {
   return s ? `?${s}` : "";
 }
 
-async function liveFetch(method: Method, path: string, query: Query | undefined, body: unknown, signal?: AbortSignal): Promise<RawResponse> {
-  const session = getSession();
-  const headers: Record<string, string> = { Accept: "application/json", "X-Business-Id": session.businessId };
+async function performFetch(
+  method: Method,
+  path: string,
+  query: Query | undefined,
+  body: unknown,
+  token: string | null,
+  businessId: string,
+  omitBusinessHeader: boolean | undefined,
+  signal?: AbortSignal,
+): Promise<RawResponse> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (!omitBusinessHeader && businessId) headers["X-Business-Id"] = businessId;
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (session.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   let res: Response;
   try {
     res = await fetch(`${config.apiBaseUrl}${path}${toSearch(query)}`, {
-      method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body),
+      method,
+      headers,
+      signal,
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (e) {
     throw new ApiError(0, "NETWORK_ERROR", `Could not reach the Kavach API (${(e as Error).message})`);
   }
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+
+async function liveFetch(
+  method: Method,
+  path: string,
+  query: Query | undefined,
+  body: unknown,
+  omitBusinessHeader: boolean | undefined,
+  signal?: AbortSignal,
+): Promise<RawResponse> {
+  const session = getSession();
+  const token = await getAccessToken();
+  const res = await performFetch(method, path, query, body, token, session.businessId, omitBusinessHeader, signal);
+
+  if (res.status === 401 && token) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed && refreshed !== token) {
+      const retry = await performFetch(method, path, query, body, refreshed, session.businessId, omitBusinessHeader, signal);
+      if (retry.status === 401) notifyAuthExpired();
+      return retry;
+    }
+    notifyAuthExpired();
+  }
+
+  return res;
 }
 
 async function mockFetch(method: Method, path: string, query: Query | undefined, body: unknown): Promise<RawResponse> {
@@ -64,7 +103,7 @@ export async function apiRequest<S extends z.ZodTypeAny>(path: string, opts: Req
   const method = opts.method ?? "GET";
   const raw = isMocked(path)
     ? await mockFetch(method, path, opts.query, opts.body)
-    : await liveFetch(method, path, opts.query, opts.body, opts.signal);
+    : await liveFetch(method, path, opts.query, opts.body, opts.omitBusinessHeader, opts.signal);
 
   if (raw.status >= 400) {
     const env = ApiErrorEnvelopeSchema.safeParse(raw.body);
@@ -82,8 +121,8 @@ export async function apiRequest<S extends z.ZodTypeAny>(path: string, opts: Req
   return parsed.data;
 }
 
-export function errorMessage(e: unknown) {
-  if (e instanceof ApiError) return e.message;
-  if (e instanceof Error) return e.message;
-  return "Something went wrong";
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error) return err.message;
+  return "Something went wrong.";
 }

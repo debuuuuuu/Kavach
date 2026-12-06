@@ -3,7 +3,7 @@ import { apiRequest } from "./client";
 import {
   AgentCreateSchema, AgentListSchema, AgentSchema, ApiKeyCreateSchema, ApiKeyCreatedSchema, ApiKeyListSchema, ApiKeySchema,
   ApprovalListSchema, ApprovalSchema, ApproveSchema, AuditLogListSchema, BusinessCreateSchema, BusinessListSchema,
-  BusinessSchema, BusinessUpdateSchema, ComparisonSchema, HealthSchema, NegotiateSchema, NegotiationListSchema,
+  BusinessSchema, BusinessUpdateSchema, ComparisonSchema, HealthSchema, MyBusinessListSchema, NegotiateSchema, NegotiationListSchema,
   NegotiationRoundSchema, PolicySchema, PolicyUpdateSchema, PurchaseOrderListSchema, PurchaseOrderSchema, QuotationListSchema,
   QuotationSchema, RejectSchema, RfqCreateSchema, RfqListSchema, RfqSchema, RfqSendSchema,
   type AgentCreate, type AgentQuery, type AgentUpdate, type ApiKeyCreate, type ApprovalStatus, type AuditQuery,
@@ -35,14 +35,18 @@ export const AutoNegotiateResultSchema = z.object({
 });
 
 export const healthApi = {
-  get: () => apiRequest("/health", { schema: HealthSchema }),
+  get: () => apiRequest("/health", { schema: HealthSchema, omitBusinessHeader: true }),
+};
+
+export const meApi = {
+  businesses: () => apiRequest("/me/businesses", { schema: MyBusinessListSchema, omitBusinessHeader: true }),
 };
 
 export const businessesApi = {
   list: (query: BusinessQuery = {}) => apiRequest("/businesses", { query, schema: BusinessListSchema }),
   get: (id: string) => apiRequest(`/businesses/${id}`, { schema: BusinessSchema }),
   create: (input: BusinessCreate) =>
-    apiRequest("/businesses", { method: "POST", body: enc(BusinessCreateSchema, input), schema: BusinessSchema }),
+    apiRequest("/businesses", { method: "POST", body: enc(BusinessCreateSchema, input), schema: BusinessSchema, omitBusinessHeader: true }),
   update: (id: string, input: BusinessUpdate) =>
     apiRequest(`/businesses/${id}`, { method: "PATCH", body: enc(BusinessUpdateSchema, input), schema: BusinessSchema }),
 };

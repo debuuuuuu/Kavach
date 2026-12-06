@@ -123,6 +123,11 @@ function negotiateRound(quote: Quotation, body: { proposed_price?: number; messa
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/health$/, () => ok({ status: "ok", version: "0.1.0-mock" })],
 
+  ["GET", /^\/me\/businesses$/, ({ me }) => {
+    const items = db.businesses.filter((b) => b.id === me);
+    return ok({ items: items.length ? items : db.businesses.slice(0, 1), total: items.length || 1 });
+  }],
+
   ["GET", /^\/businesses$/, ({ query }) => {
     let items = [...db.businesses];
     const q = query.get("q"), cat = query.get("category"), loc = query.get("location"), cap = query.get("capability");
