@@ -50,14 +50,16 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Page | Route | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Not Started | App Router layout, navigation, typed API client |
-| 1. Dashboard | `/` | Not Started | KPIs, quick launch, recent audit summary |
-| 2. Business Network | `/network` | Not Started | Business registration & supplier/peer discovery |
-| 3. Agent Registry | `/agents` | Not Started | Register & browse discoverable agents |
-| 4. Procurement | `/procurement` | Not Started | RFQs, quotations comparison, negotiation, POs |
-| 5. Approvals | `/approvals` | Not Started | Human approval/rejection queue |
-| 6. Agent Integrations | `/integrations` | Not Started | Scoped API keys & external MCP connection setup |
-| 7. Activity and Audit | `/audit` | Not Started | Filterable audit trail viewer |
+| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Implemented (mock data) | Branch `frontend-emergent`. App Router shell, sidebar, Zod-validated API client (`src/lib/api`), schemas (`src/lib/schemas`), isolated mocks (`src/lib/mocks`). See `frontend/README.md` |
+| 1. Dashboard | `/` | Implemented (mock data) | KPIs, quick RFQ launch, active RFQs, pending approvals, recent audit |
+| 2. Business Network | `/network` | Implemented (mock data) | Own profile + edit, discovery search/filters, registration, detail sheet |
+| 3. Agent Registry | `/agents` | Implemented (mock data) | Register hosted/external MCP agents, filters, activate/deactivate |
+| 4. Procurement | `/procurement` | Implemented (mock data) | RFQ create/send, comparison, negotiation, auto-negotiate, request approval, inbound quotation, POs |
+| 5. Approvals | `/approvals` | Implemented (mock data) | Queue, policy guardrail summary, negotiation history, approve/reject, policy editor |
+| 6. Agent Integrations | `/integrations` | Implemented (mock data) | API key create / one-time reveal / revoke, MCP endpoint, client snippets |
+| 7. Activity and Audit | `/audit` | Implemented (mock data) | Filters, pagination, payload viewer, CSV/JSON export |
+
+> Frontend status: UI verified against in-browser mocks only. Not verified end-to-end against the backend (not implemented yet). Response shapes the contract leaves open are listed under "Contract assumptions" in `frontend/README.md`.
 
 ### QA, Integration & Deployment (Owner: **Antigravity**)
 
