@@ -10,6 +10,8 @@ class Scope(StrEnum):
     BUSINESSES_WRITE = "businesses:write"
     AGENTS_READ = "agents:read"
     AGENTS_WRITE = "agents:write"
+    CATALOG_READ = "catalog:read"
+    CATALOG_WRITE = "catalog:write"
     POLICIES_READ = "policies:read"
     POLICIES_WRITE = "policies:write"
     RFQS_READ = "rfqs:read"

@@ -14,6 +14,8 @@ from app.modules.identity.routes import router as identity_router
 from app.modules.identity.membership_routes import router as membership_router
 from app.modules.businesses.routes import me_router, router as businesses_router
 from app.modules.agents.routes import router as agents_router
+from app.modules.catalog.routes import router as catalog_router
+from app.modules.policy.routes import router as policy_router
 from app.modules.mcp_gateway.server import MCPAuthenticationMiddleware, create_mcp_server
 
 VERSION = version("kavach-backend")
@@ -64,5 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(businesses_router, prefix="/api/v1")
     app.include_router(me_router, prefix="/api/v1")
     app.include_router(agents_router, prefix="/api/v1")
+    app.include_router(catalog_router, prefix="/api/v1")
+    app.include_router(policy_router, prefix="/api/v1")
     app.mount("/mcp", mcp_app)
     return app

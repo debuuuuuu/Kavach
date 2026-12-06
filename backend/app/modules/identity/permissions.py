@@ -13,6 +13,7 @@ class MembershipRole(StrEnum):
 
 READ_SCOPES = frozenset({
     Scope.BUSINESSES_READ, Scope.AGENTS_READ, Scope.POLICIES_READ,
+    Scope.CATALOG_READ,
     Scope.RFQS_READ, Scope.QUOTATIONS_READ, Scope.APPROVALS_READ,
     Scope.ORDERS_READ, Scope.AUDIT_READ,
 })
@@ -21,7 +22,7 @@ ROLE_SCOPES: dict[MembershipRole, frozenset[Scope]] = {
     MembershipRole.OWNER: frozenset(Scope),
     MembershipRole.ADMIN: frozenset(Scope),
     MembershipRole.PROCUREMENT_MANAGER: READ_SCOPES | frozenset({
-        Scope.RFQS_WRITE, Scope.QUOTATIONS_WRITE, Scope.NEGOTIATIONS_WRITE,
+        Scope.CATALOG_WRITE, Scope.RFQS_WRITE, Scope.QUOTATIONS_WRITE, Scope.NEGOTIATIONS_WRITE,
         Scope.APPROVALS_DECIDE,
     }),
     MembershipRole.AGENT_MANAGER: READ_SCOPES | frozenset({Scope.AGENTS_WRITE}),
