@@ -8,11 +8,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/components/shared/states";
+import { useAuth } from "@/components/auth/auth-provider";
 import { agentsApi, errorMessage, quotationsApi, QuotationSubmitSchema } from "@/lib/api";
-import { canReadResource } from "@/lib/config";
+import { config } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
 import { validate, type FieldErrors } from "@/lib/forms";
-import { useSession } from "@/lib/session";
 import type { Rfq } from "@/lib/schemas";
 
 const toLocal = (iso: string) => {
@@ -21,9 +21,9 @@ const toLocal = (iso: string) => {
 };
 
 export function SubmitQuotationDialog({ rfq, open, onOpenChange, onDone }: { rfq: Rfq; open: boolean; onOpenChange: (o: boolean) => void; onDone: () => void }) {
-  const session = useSession();
-  const me = session.businessId;
-  const canRead = canReadResource("/agents", session.accessToken);
+  const { activeBusiness } = useAuth();
+  const me = activeBusiness?.id ?? "";
+  const canRead = Boolean(me) || config.allMocked;
   const agents = useApi(
     () => (open ? agentsApi.list({ business_id: me }) : Promise.resolve(null)),
     [open, me],

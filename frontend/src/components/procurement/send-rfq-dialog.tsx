@@ -7,16 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListSkeleton, FieldError } from "@/components/shared/states";
+import { useAuth } from "@/components/auth/auth-provider";
 import { businessesApi, errorMessage, rfqsApi } from "@/lib/api";
-import { canReadResource } from "@/lib/config";
+import { config } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
-import { useSession } from "@/lib/session";
 import type { Rfq } from "@/lib/schemas";
 
 export function SendRfqDialog({ rfq, open, onOpenChange, onSent }: { rfq: Rfq; open: boolean; onOpenChange: (o: boolean) => void; onSent: (rfq: Rfq) => void }) {
-  const session = useSession();
-  const me = session.businessId;
-  const canRead = canReadResource("/businesses", session.accessToken);
+  const { activeBusiness } = useAuth();
+  const me = activeBusiness?.id ?? "";
+  const canRead = Boolean(me) || config.allMocked;
   const suppliers = useApi(
     () => (open ? businessesApi.list({ category: rfq.category, limit: 50 }) : Promise.resolve(null)),
     [open, rfq.category],

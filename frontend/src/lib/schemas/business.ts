@@ -18,6 +18,29 @@ export type Business = z.infer<typeof BusinessSchema>;
 
 export const BusinessListSchema = paginated(BusinessSchema);
 
+export const MyBusinessSchema = BusinessSchema.extend({
+  description: z.string().nullish(),
+  contact_email: z.string().nullish(),
+  capabilities: z.array(z.string()).default([]),
+  created_at: IsoDateSchema.optional().default(""),
+  role: z.string().optional(),
+});
+export type MyBusiness = z.infer<typeof MyBusinessSchema>;
+
+export const MyBusinessListSchema = z
+  .union([
+    z.object({
+      items: z.array(MyBusinessSchema),
+      total: z.number().int().nonnegative().optional(),
+    }),
+    z.array(MyBusinessSchema),
+  ])
+  .transform((val) =>
+    Array.isArray(val)
+      ? { items: val, total: val.length }
+      : { items: val.items, total: val.total ?? val.items.length },
+  );
+
 export const BusinessCreateSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(120),
   category: z.string().trim().min(2, "Category is required"),
