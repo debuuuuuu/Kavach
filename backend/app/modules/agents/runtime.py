@@ -10,6 +10,7 @@ from app.core.config import Settings
 from app.core.errors import ApiError
 from app.modules.agents.providers import ModelProvider, provider_for
 from app.modules.agents.runtime_schemas import BuyerPlan, ConfigurationInput, RunInput, SupplierPlan
+from app.modules.catalog import repository as catalog
 from app.modules.identity.auth import BusinessContext
 from app.modules.identity.schemas import Scope
 from app.modules.procurement import quotations, rfqs
@@ -25,6 +26,36 @@ def _public_run(row) -> dict:
         if isinstance(data.get(field), str):
             data[field] = json.loads(data[field])
     return data
+
+
+def validate_supplier_plan(plan: SupplierPlan, inbound: dict, offerings: list) -> None:
+    by_name = {item["name"].casefold(): item for item in offerings}
+    requested = {item["name"].casefold(): item for item in inbound["items"]}
+    if len(by_name) != len(offerings) or len(requested) != len(inbound["items"]):
+        raise RuntimeError("CATALOG_AMBIGUOUS")
+    if len({item.name.casefold() for item in plan.items}) != len(plan.items):
+        raise RuntimeError("CATALOG_AMBIGUOUS")
+    total_quantity = 0
+    stock_total = 0
+    for item in plan.items:
+        offer = by_name.get(item.name.casefold())
+        need = requested.get(item.name.casefold())
+        if offer is None or need is None or item.unit != offer["unit"] or item.unit != need["unit"]:
+            raise RuntimeError("CATALOG_MISMATCH")
+        if (item.quantity < offer["minimum_order_quantity"] or
+                item.quantity > offer["available_quantity"] or
+                item.quantity > need["quantity"]):
+            raise RuntimeError("CATALOG_CAPACITY_EXCEEDED")
+        if offer["currency"] != plan.currency:
+            raise RuntimeError("CATALOG_CURRENCY_MISMATCH")
+        if offer["delivery_regions"] and inbound["delivery_location"].casefold() not in {
+            region.casefold() for region in offer["delivery_regions"]
+        }:
+            raise RuntimeError("CATALOG_DELIVERY_UNAVAILABLE")
+        total_quantity += item.quantity
+        stock_total += offer["available_quantity"]
+    if plan.available_quantity < total_quantity or plan.available_quantity > stock_total:
+        raise RuntimeError("CATALOG_CAPACITY_EXCEEDED")
 
 
 async def configure(db: asyncpg.Pool, business_id: UUID, agent_id: UUID,
@@ -152,6 +183,10 @@ async def run_once(db: asyncpg.Pool, settings: Settings,
         if role == "supplier":
             inbound = await rfqs.detail(db, request.rfq_id, run["business_id"])
             prompt += "\nInbound RFQ (JSON): " + json.dumps(inbound, default=str)
+            offerings, _ = await catalog.list_items(
+                db, run["business_id"], False, inbound["category"], 100, 0)
+            prompt += "\nYour active catalog (JSON): " + json.dumps(
+                [dict(item) for item in offerings], default=str)
         elif role != "buyer":
             raise RuntimeError("AGENT_ROLE_UNSUPPORTED")
         provider = override_provider or provider_for(settings, config["provider"])
@@ -179,6 +214,7 @@ async def run_once(db: asyncpg.Pool, settings: Settings,
                                      RfqSend(supplier_business_ids=plan.supplier_business_ids),
                                      f"agent:{run_id}:send")
         else:
+            validate_supplier_plan(plan, inbound, offerings)
             proposal = QuoteSubmit.model_validate({**plan.model_dump(mode="python"),
                                                    "supplier_agent_id": run["agent_id"]})
             result = await quotations.submit(db, context, request.rfq_id, proposal,

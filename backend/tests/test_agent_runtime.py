@@ -44,6 +44,12 @@ def test_hosted_agents_complete_transaction_and_recover():
             supplier_agent = await conn.fetchval(
                 "INSERT INTO public.agents (business_id,name,role,hosting_mode) "
                 "VALUES ($1,'Supplier','supplier','hosted') RETURNING id", supplier)
+            await conn.execute(
+                "INSERT INTO public.supplier_catalog_items "
+                "(business_id,sku,name,category,unit,unit_price,currency,available_quantity,"
+                "capacity_quantity,minimum_order_quantity,delivery_regions) "
+                "VALUES ($1,'ONION-1','Onions','produce','kg',38,'INR',50,50,1,ARRAY['Pune'])",
+                supplier)
             config = ConfigurationInput(provider="groq", model="test", instructions="Respond in JSON")
             await runtime.configure(db, buyer, buyer_agent, config)
             await runtime.configure(db, supplier, supplier_agent, config)
@@ -77,6 +83,10 @@ def test_hosted_agents_complete_transaction_and_recover():
             assert (await runtime.get(db, supplier, quote_run["id"]))["status"] == "completed"
             assert await conn.fetchval("SELECT count(*) FROM public.quotations WHERE rfq_id=$1",
                                        __import__("uuid").UUID(rfq_id)) == 1
+            unsafe = await runtime.enqueue(db, supplier, supplier_agent,
+                                           RunInput(prompt="Overstate stock", rfq_id=rfq_id), "unsafe-stock")
+            await runtime.run_once(db, None, Provider({**supplier_output, "available_quantity": "500"}))
+            assert (await runtime.get(db, supplier, unsafe["id"]))["error_code"] == "CATALOG_CAPACITY_EXCEEDED"
             cancelled = await runtime.enqueue(db, buyer, buyer_agent, RunInput(prompt="Cancel"), "cancel")
             assert (await runtime.cancel(db, buyer, cancelled["id"]))["status"] == "cancelled"
             assert await runtime.run_once(db, None, Provider(buyer_output)) is None
