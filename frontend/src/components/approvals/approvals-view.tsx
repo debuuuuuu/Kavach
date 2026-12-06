@@ -50,7 +50,7 @@ export function ApprovalsView() {
   const selectedId = params.get("id");
   const [status, setStatus] = useState<ApprovalStatus>("pending");
   const [decision, setDecision] = useState<Decision | null>(null);
-  const list = useApi(() => approvalsApi.list(status), [status]);
+  const list = useApi(() => approvalsApi.list(status), [status], { pollIntervalMs: isMocked("/approvals") ? undefined : 8000 });
   const selected = list.data?.items.find((a) => a.id === selectedId) ?? null;
   const select = (id: string) => router.replace(`${pathname}?id=${id}`, { scroll: false });
 

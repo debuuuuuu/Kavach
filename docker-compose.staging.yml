@@ -25,6 +25,10 @@ services:
       FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL is required}
       CORS_ORIGINS: ${CORS_ORIGINS:-${FRONTEND_URL}}
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      MCP_OAUTH_ISSUER: ${MCP_OAUTH_ISSUER:-}
+      MCP_OAUTH_JWKS_URL: ${MCP_OAUTH_JWKS_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     extra_hosts:
@@ -35,6 +39,92 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+    networks:
+      - kavach-staging-network
+
+  outbox-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: kavach-outbox-worker-staging
+    restart: unless-stopped
+    command: ["python", "-m", "app.scripts.outbox_worker"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      APP_ENV: staging
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL is required}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY is required}
+      API_KEY_HMAC_SECRET: ${API_KEY_HMAC_SECRET:?API_KEY_HMAC_SECRET is required}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import asyncio, os, asyncpg
+          assert b"outbox_worker" in open("/proc/1/cmdline", "rb").read()
+          async def check():
+              conn = await asyncpg.connect(os.environ["DATABASE_URL"], timeout=3)
+              try:
+                  await conn.fetchval("SELECT 1")
+              finally:
+                  await conn.close()
+          asyncio.run(check())
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - kavach-staging-network
+
+  agent-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: kavach-agent-worker-staging
+    restart: unless-stopped
+    command: ["python", "-m", "app.scripts.agent_worker"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      APP_ENV: staging
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL is required}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY is required}
+      API_KEY_HMAC_SECRET: ${API_KEY_HMAC_SECRET:?API_KEY_HMAC_SECRET is required}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import asyncio, os, asyncpg
+          assert b"agent_worker" in open("/proc/1/cmdline", "rb").read()
+          async def check():
+              conn = await asyncpg.connect(os.environ["DATABASE_URL"], timeout=3)
+              try:
+                  await conn.fetchval("SELECT 1")
+              finally:
+                  await conn.close()
+          asyncio.run(check())
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks:
       - kavach-staging-network
 

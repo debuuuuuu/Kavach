@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { apiRequest } from "./client";
 import {
-  AgentCreateSchema, AgentListSchema, AgentSchema, ApiKeyCreateSchema, ApiKeyCreatedSchema, ApiKeyListSchema, ApiKeySchema,
+  AgentConfigurationInputSchema, AgentConfigurationListSchema, AgentConfigurationSchema,
+  AgentCreateSchema, AgentListSchema, AgentRunInputSchema, AgentRunSchema, AgentSchema,
+  ApiKeyCreateSchema, ApiKeyCreatedSchema, ApiKeyListSchema, ApiKeySchema,
   ApprovalListSchema, ApprovalSchema, ApproveSchema, AuditLogListSchema, BusinessCreateSchema, BusinessListSchema,
   BusinessSchema, BusinessUpdateSchema, ComparisonSchema, HealthSchema, MyBusinessListSchema, NegotiateSchema, NegotiationListSchema,
   NegotiationRoundSchema, PolicySchema, PolicyUpdateSchema, PurchaseOrderListSchema, PurchaseOrderSchema, QuotationListSchema,
   QuotationSchema, RejectSchema, RfqCreateSchema, RfqListSchema, RfqSchema, RfqSendSchema,
-  type AgentCreate, type AgentQuery, type AgentUpdate, type ApiKeyCreate, type ApprovalStatus, type AuditQuery,
-  type BusinessCreate, type BusinessQuery, type BusinessUpdate, type NegotiateInput, type Policy, type RfqCreate,
-  type RfqDirection,
+  type AgentConfigurationInput, type AgentCreate, type AgentQuery, type AgentRunInput, type AgentUpdate,
+  type ApiKeyCreate, type ApprovalStatus, type AuditQuery, type BusinessCreate, type BusinessQuery,
+  type BusinessUpdate, type NegotiateInput, type Policy, type RfqCreate, type RfqDirection,
 } from "@/lib/schemas";
 
 // Request bodies are validated with Zod before leaving the browser; responses are validated in apiRequest.
@@ -16,7 +18,7 @@ const enc = <S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> => 
 const Any = z.unknown();
 
 export const QuotationSubmitSchema = z.object({
-  supplier_agent_id: z.string().min(1, "Select the supplier agent"),
+  supplier_agent_id: z.string().nullable().default(null),
   total_price: z.number().positive("Total price must be greater than 0"),
   currency: z.string().default("INR"),
   available_quantity: z.number().positive("Available quantity must be positive"),
@@ -64,6 +66,13 @@ export const agentsApi = {
   get: (id: string) => apiRequest(`/agents/${id}`, { schema: AgentSchema }),
   create: (input: AgentCreate) => apiRequest("/agents", { method: "POST", body: enc(AgentCreateSchema, input), schema: AgentSchema }),
   update: (id: string, input: AgentUpdate) => apiRequest(`/agents/${id}`, { method: "PATCH", body: input, schema: AgentSchema }),
+  configurations: (id: string) => apiRequest(`/agents/${id}/configurations`, { schema: AgentConfigurationListSchema }),
+  configure: (id: string, input: AgentConfigurationInput) =>
+    apiRequest(`/agents/${id}/configurations`, { method: "POST", body: enc(AgentConfigurationInputSchema, input), schema: AgentConfigurationSchema }),
+  run: (id: string, input: AgentRunInput) =>
+    apiRequest(`/agents/${id}/runs`, { method: "POST", body: enc(AgentRunInputSchema, input), schema: AgentRunSchema }),
+  getRun: (runId: string) => apiRequest(`/agents/runs/${runId}`, { schema: AgentRunSchema }),
+  cancelRun: (runId: string) => apiRequest(`/agents/runs/${runId}/cancel`, { method: "POST", schema: AgentRunSchema }),
 };
 
 export const policiesApi = {

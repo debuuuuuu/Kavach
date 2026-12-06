@@ -34,7 +34,7 @@ function EndpointCard() {
       <CardHeader>
         <div>
           <CardTitle className="flex items-center gap-2"><Radio className="h-4 w-4 text-sky-400" /> Remote MCP endpoint</CardTitle>
-          <CardDescription>Streamable HTTP · every request requires a scoped business API key</CardDescription>
+          <CardDescription>Streamable HTTP · requires an OAuth 2.1 access token (`/.well-known/oauth-protected-resource/mcp`)</CardDescription>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -44,8 +44,8 @@ function EndpointCard() {
         </div>
         <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
           <div><dt className="text-slate-500">Transport</dt><dd className="mt-1 text-slate-200">Streamable HTTP</dd></div>
-          <div><dt className="text-slate-500">Auth header</dt><dd className="mt-1 font-mono text-slate-200">Authorization: Bearer kav_…</dd></div>
-          <div><dt className="text-slate-500">Tenant binding</dt><dd className="mt-1 text-slate-200">business_id from verified key</dd></div>
+          <div><dt className="text-slate-500">MCP Auth</dt><dd className="mt-1 font-mono text-slate-200">OAuth 2.1 Bearer JWT</dd></div>
+          <div><dt className="text-slate-500">Tenant binding</dt><dd className="mt-1 text-slate-200">business_id + agent_id claims</dd></div>
         </dl>
       </CardContent>
     </Card>
@@ -101,8 +101,8 @@ export function IntegrationsView() {
               </div>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs leading-relaxed text-slate-400 sm:grid-cols-2">
-              <p><span className="font-medium text-slate-200">API key access</span> lets an external agent call MCP tools on your behalf, limited by its scopes and your policy engine.</p>
-              <p><span className="font-medium text-slate-200">Agent Registry</span> makes an agent discoverable to other businesses. A connected MCP agent is not discoverable until you register it.</p>
+              <p><span className="font-medium text-slate-200">REST API keys &amp; MCP OAuth</span> — scoped `kav_` API keys authorize programmatic REST calls (`/api/v1`), while remote `/mcp/` agents authenticate via OAuth 2.1 PKCE tokens.</p>
+              <p><span className="font-medium text-slate-200">Agent Registry</span> makes an agent discoverable to other businesses. An external MCP agent is not discoverable until you register it.</p>
             </CardContent>
           </Card>
         </FadeIn>
@@ -112,8 +112,8 @@ export function IntegrationsView() {
         <Card data-testid="api-keys-card">
           <CardHeader>
             <div>
-              <CardTitle>API keys</CardTitle>
-              <CardDescription>Scoped credentials for this business · plaintext is never stored</CardDescription>
+              <CardTitle>REST API keys</CardTitle>
+              <CardDescription>Scoped `kav_` credentials for programmatic REST integrations · plaintext is never stored</CardDescription>
             </div>
           </CardHeader>
           {keys.loading && !keys.data ? <ListSkeleton rows={3} /> : keys.error ? <ErrorState message={keys.error} onRetry={keys.refetch} /> : (
@@ -127,8 +127,8 @@ export function IntegrationsView() {
           <Card data-testid="client-snippets-card">
             <CardHeader>
               <div>
-                <CardTitle>Client configuration</CardTitle>
-                <CardDescription>Replace the placeholder with a key you created above</CardDescription>
+                <CardTitle>MCP client configuration</CardTitle>
+                <CardDescription>Supply an OAuth 2.1 bearer token issued for this MCP resource</CardDescription>
               </div>
             </CardHeader>
             <CardContent>

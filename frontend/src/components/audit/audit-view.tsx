@@ -37,13 +37,24 @@ export function AuditView() {
     action: da, resource_type: resource, actor_type: actor,
     from: from ? new Date(from).toISOString() : undefined, to: to ? new Date(`${to}T23:59:59`).toISOString() : undefined,
   };
-  const logs = useApi(() => auditApi.list({ ...query, limit: PAGE, offset }), [da, resource, actor, from, to, offset]);
+  const logs = useApi(
+    () => auditApi.list({ ...query, limit: PAGE, offset }),
+    [da, resource, actor, from, to, offset],
+    { pollIntervalMs: isMocked("/audit-logs") ? undefined : 10000 },
+  );
   const resetPage = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setOffset(0); };
   const total = logs.data?.total ?? 0;
 
   const exportAll = async (format: "csv" | "json") => {
-    const all = await auditApi.list({ ...query, limit: 1000, offset: 0 });
-    exportAuditLogs(all.items, format);
+    const items: AuditLog[] = [];
+    let nextOffset = 0;
+    while (items.length < 1000) {
+      const page = await auditApi.list({ ...query, limit: 100, offset: nextOffset });
+      items.push(...page.items);
+      if (items.length >= page.total || page.items.length < 100) break;
+      nextOffset += 100;
+    }
+    exportAuditLogs(items, format);
   };
 
   return (

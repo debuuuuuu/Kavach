@@ -57,3 +57,72 @@ export type AgentQuery = {
   status?: string;
   q?: string;
 };
+
+export const AgentConfigurationInputSchema = z.object({
+  provider: z.enum(["gemini", "groq"]),
+  model: z.string().trim().min(1, "Model name is required").max(100),
+  instructions: z.string().trim().min(1, "Instructions are required").max(12000),
+  max_cost_usd: z.number().positive().max(10).default(0.25),
+  timeout_seconds: z.number().int().min(1).max(120).default(30),
+  max_attempts: z.number().int().min(1).max(10).default(3),
+});
+export type AgentConfigurationInput = z.infer<typeof AgentConfigurationInputSchema>;
+
+export const AgentConfigurationSchema = z.object({
+  id: IdSchema,
+  agent_id: IdSchema,
+  business_id: IdSchema,
+  version: z.number().int(),
+  provider: z.string(),
+  model: z.string(),
+  instructions: z.string(),
+  max_cost_usd: z.coerce.number().nullish(),
+  timeout_seconds: z.number().int(),
+  max_attempts: z.number().int(),
+  created_at: IsoDateSchema,
+});
+export type AgentConfiguration = z.infer<typeof AgentConfigurationSchema>;
+
+export const AgentConfigurationListSchema = z.object({
+  items: z.array(AgentConfigurationSchema),
+});
+
+export const AgentRunInputSchema = z.object({
+  prompt: z.string().trim().min(1, "Prompt is required").max(10000),
+  rfq_id: IdSchema.nullable().optional(),
+});
+export type AgentRunInput = z.infer<typeof AgentRunInputSchema>;
+
+export const AgentRunStepSchema = z.object({
+  sequence: z.number().int(),
+  kind: z.string(),
+  status: z.string(),
+  input: z.unknown().nullish(),
+  output: z.unknown().nullish(),
+  error_code: z.string().nullish(),
+  created_at: IsoDateSchema,
+});
+
+export const AgentRunEventSchema = z.object({
+  id: z.union([z.number(), z.string()]),
+  event_type: z.string(),
+  detail: z.record(z.string(), z.unknown()).nullish(),
+  created_at: IsoDateSchema,
+});
+
+export const AgentRunSchema = z.object({
+  id: IdSchema,
+  business_id: IdSchema,
+  agent_id: IdSchema,
+  configuration_id: IdSchema.nullish(),
+  status: z.string(),
+  attempt: z.number().int().optional(),
+  cancel_requested: z.boolean().optional(),
+  error_code: z.string().nullish(),
+  result: z.record(z.string(), z.unknown()).nullish(),
+  created_at: IsoDateSchema,
+  finished_at: IsoDateSchema.nullish(),
+  steps: z.array(AgentRunStepSchema).optional(),
+  events: z.array(AgentRunEventSchema).optional(),
+});
+export type AgentRun = z.infer<typeof AgentRunSchema>;

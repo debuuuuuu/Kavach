@@ -13,9 +13,10 @@ import { NegotiationTimeline } from "./negotiation-timeline";
 import { QuotationComparison } from "./quotation-comparison";
 import { SendRfqDialog } from "./send-rfq-dialog";
 import { SubmitQuotationDialog } from "./submit-quotation-dialog";
-import { errorMessage, quotationsApi, rfqsApi } from "@/lib/api";
+import { useAuth } from "@/components/auth/auth-provider";
+import { agentsApi, errorMessage, quotationsApi, rfqsApi } from "@/lib/api";
+import { isMocked } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
-import { getSession } from "@/lib/session";
 import { formatDateTime, formatMoney, humanize } from "@/lib/format";
 import type { ComparisonRow, Rfq } from "@/lib/schemas";
 
@@ -29,12 +30,18 @@ function Meta({ icon: Icon, label, value }: { icon: typeof Wallet; label: string
 }
 
 export function RfqDetail({ rfqId, onChanged }: { rfqId: string; onChanged: () => void }) {
-  const me = getSession().businessId;
+  const { activeBusiness } = useAuth();
+  const me = activeBusiness?.id ?? "";
   const [version, setVersion] = useState(0);
-  const rfq = useApi(() => rfqsApi.get(rfqId), [rfqId, version]);
+  const livePoll = isMocked("/rfqs") ? undefined : 8000;
+  const rfq = useApi(() => rfqsApi.get(rfqId), [rfqId, version], { pollIntervalMs: livePoll });
   const isOutbound = rfq.data?.business_id === me;
   const hasRecipients = (rfq.data?.recipients.length ?? 0) > 0 && rfq.data?.status !== "draft";
-  const comparison = useApi(() => (isOutbound && hasRecipients ? quotationsApi.comparison(rfqId) : Promise.resolve(null)), [rfqId, version, isOutbound, hasRecipients]);
+  const comparison = useApi(
+    () => (isOutbound && hasRecipients ? quotationsApi.comparison(rfqId) : Promise.resolve(null)),
+    [rfqId, version, isOutbound, hasRecipients],
+    { pollIntervalMs: livePoll },
+  );
 
   const [sendOpen, setSendOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -64,12 +71,30 @@ export function RfqDetail({ rfqId, onChanged }: { rfqId: string; onChanged: () =
   const autoNegotiate = async () => {
     setAutoBusy(true);
     try {
-      const res = await rfqsApi.autoNegotiate(rfqId);
-      toast.success(`Buyer agent: ${humanize(res.outcome)}`, { description: `${res.rounds.length} rounds · final ${formatMoney(res.final_price)}` });
-      setHistoryFor(comparison.data?.rows.find((r) => r.quotation_id === res.quotation_id) ?? null);
+      if (isMocked("/rfqs")) {
+        const res = await rfqsApi.autoNegotiate(rfqId);
+        toast.success(`Buyer agent: ${humanize(res.outcome)}`, { description: `${res.rounds.length} rounds · final ${formatMoney(res.final_price)}` });
+        setHistoryFor(comparison.data?.rows.find((row) => row.quotation_id === res.quotation_id) ?? null);
+        refresh();
+        return;
+      }
+
+      const mine = await agentsApi.list({ business_id: me, role: "buyer", status: "active" });
+      const hostedBuyer = mine.items.find((a) => a.hosting_mode === "hosted");
+      if (!hostedBuyer) {
+        toast.info("No active hosted buyer agent", {
+          description: "Register and configure a hosted buyer agent in Agent Registry, or use Negotiate below.",
+        });
+        return;
+      }
+      const run = await agentsApi.run(hostedBuyer.id, {
+        prompt: `Review quotations for "${rfq.data?.title ?? "RFQ"}" within policy limits.`,
+        rfq_id: rfqId,
+      });
+      toast.success("Hosted buyer agent started", { description: `${hostedBuyer.name} run queued (${run.status}).` });
       refresh();
     } catch (e) {
-      toast.error("Auto-negotiation stopped", { description: errorMessage(e) });
+      toast.error("Agent run could not start", { description: errorMessage(e) });
     } finally {
       setAutoBusy(false);
     }
@@ -123,7 +148,7 @@ export function RfqDetail({ rfqId, onChanged }: { rfqId: string; onChanged: () =
             <div className="flex flex-wrap gap-2" data-testid="rfq-recipients">
               {r.recipients.map((x) => (
                 <span key={x.business_id} className="flex items-center gap-2 rounded-md border border-border bg-background/40 px-2.5 py-1 text-xs text-slate-300">
-                  {x.business_name ?? x.business_id.slice(0, 8)} {x.status && <StatusBadge status={x.status} />}
+                  {x.business_name ?? "Verified supplier"} {x.status && <StatusBadge status={x.status} />}
                 </span>
               ))}
             </div>

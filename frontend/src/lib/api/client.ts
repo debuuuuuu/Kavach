@@ -25,6 +25,7 @@ export type RequestOptions<S extends z.ZodTypeAny> = {
   schema: S;
   signal?: AbortSignal;
   omitBusinessHeader?: boolean;
+  idempotencyKey?: string;
 };
 
 export type RawResponse = { status: number; body: unknown };
@@ -46,11 +47,13 @@ async function performFetch(
   token: string | null,
   businessId: string,
   omitBusinessHeader: boolean | undefined,
+  idempotencyKey: string | undefined,
   signal?: AbortSignal,
 ): Promise<RawResponse> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (!omitBusinessHeader && businessId) headers["X-Business-Id"] = businessId;
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
@@ -74,16 +77,22 @@ async function liveFetch(
   query: Query | undefined,
   body: unknown,
   omitBusinessHeader: boolean | undefined,
+  explicitIdempotencyKey: string | undefined,
   signal?: AbortSignal,
 ): Promise<RawResponse> {
   const session = getSession();
   const token = await getAccessToken();
-  const res = await performFetch(method, path, query, body, token, session.businessId, omitBusinessHeader, signal);
+  const mutating = method === "POST" || method === "PUT" || method === "PATCH";
+  const key =
+    explicitIdempotencyKey ??
+    (mutating && typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : undefined);
+
+  const res = await performFetch(method, path, query, body, token, session.businessId, omitBusinessHeader, key, signal);
 
   if (res.status === 401 && token) {
     const refreshed = await refreshAccessToken();
     if (refreshed && refreshed !== token) {
-      const retry = await performFetch(method, path, query, body, refreshed, session.businessId, omitBusinessHeader, signal);
+      const retry = await performFetch(method, path, query, body, refreshed, session.businessId, omitBusinessHeader, key, signal);
       if (retry.status === 401) notifyAuthExpired();
       return retry;
     }
@@ -103,7 +112,7 @@ export async function apiRequest<S extends z.ZodTypeAny>(path: string, opts: Req
   const method = opts.method ?? "GET";
   const raw = isMocked(path)
     ? await mockFetch(method, path, opts.query, opts.body)
-    : await liveFetch(method, path, opts.query, opts.body, opts.omitBusinessHeader, opts.signal);
+    : await liveFetch(method, path, opts.query, opts.body, opts.omitBusinessHeader, opts.idempotencyKey, opts.signal);
 
   if (raw.status >= 400) {
     const env = ApiErrorEnvelopeSchema.safeParse(raw.body);

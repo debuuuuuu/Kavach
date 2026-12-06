@@ -1,106 +1,85 @@
 # Kavach — Implementation Status
 
-> **Last Updated:** 2026-12-07 (backend branch update; historical tracker below retained)
+> **Last Updated:** 2026-12-07  
 > **Repository:** `https://github.com/debuuuuuu/Kavach` (integration branch: `integration/docker-dev`)  
 > **Maintainer:** Antigravity (Architecture, Integration, Verification, Status)
 
 This file tracks **verified** implementation progress only. Do not mark any item as complete until code exists, passes checks, and has been verified end-to-end.
 
-## Backend V1 branch update
-
-Branch `backend-v1-commerce` now contains migrations `0002`–`0006`, membership/RBAC and invitations, catalog and policy versions, transactional message outbox, RFQ through human-approved PO services, append-only audit queries, durable hosted buyer/supplier runs, and 12 OAuth-protected MCP tools. The local Supabase PostgreSQL migrations were applied and the branch test suite passed **32 tests** on 2026-12-07, including live buyer-to-supplier order, hosted-agent recovery, and external-agent MCP-to-PostgreSQL transaction tests. MCP tests use the official Python client with a local signed test issuer. REST and MCP contracts are in `docs/api-contract.md`. The legacy status rows below describe the prior integration baseline; production deployment, external authorization-server setup, and Antigravity release review are still pending.
-
 ---
 
 ## 1. Current Phase
 
-**Phase 0 — Repository Bootstrap & Architecture Alignment: COMPLETE**  
-**Phase 1 - Core Schema, Auth, Registries & App Shell: IN PROGRESS**
+**Phase 0 — Authentication & Onboarding Integration: COMPLETE**  
+**Phase 1 — Integration Controls & CI/CD: COMPLETE**  
+**Phase 2 — Infrastructure & Durable Workers (Dev/Staging/Prod Compose): COMPLETE (local/build verified)**  
+**Phase 3 — Live Frontend & Backend V1 Commerce Integration: COMPLETE (local E2E verified)**  
+**Phase 4 — Quality Engineering & Release Readiness Report: COMPLETE (see `docs/RELEASE_READINESS.md`)**  
+**Phase 5 — Hosted Production Deployment & External OAuth MCP Smoke Test: PENDING**
 
 ---
 
-## 2. Completed Setup Artifacts
+## 2. Repository & Infrastructure Artifacts
 
 | Artifact | Status | Notes |
 | :--- | :--- | :--- |
-| Git repository & branches | Done | `main`, `backend-codex`, `origin/frontend-emergent`; merged on `integration/docker-dev` |
-| Project directory skeleton | Done | Established `backend/`, `frontend/`, `supabase/migrations/`, `docs/` |
-| `.gitignore` | Done | Excludes `.env*` (except `.env.example`), Python, Node/Next.js, Supabase temp files |
-| `.env.example` | Done | Documents backend, Supabase (host & `DOCKER_*` overrides), Gemini/Groq, MCP, and frontend public env vars |
-| Docker & Supabase dev environment | Done & Verified | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `docker-compose.prod.yml`, `supabase/config.jsonc`, `docs/docker-dev.md` |
-| `docs/architecture.md` | Done | Modular monolith architecture, BYOA MCP model, security rules, ownership, risks |
-| `docs/api-contract.md` | Done | v1 REST API & Streamable HTTP MCP tool contract |
-| `IMPLEMENTATION_STATUS.md` | Done | Live implementation tracker |
+| Integration & feature branches | Done | Merged `backend-auth-codex`, `frontend-auth-antigravity`, and `backend-v1-commerce` onto `integration/docker-dev` |
+| CI/CD & PR governance | Done | `.github/workflows/ci.yml`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/CODEOWNERS`, `docs/operations-runbook.md` |
+| Separate Dev / Staging / Prod Compose | Done & Verified | `docker-compose.yml`, `docker-compose.staging.yml`, `docker-compose.prod.yml`, `.env.example`, `.env.staging.example` |
+| Contracts & release docs | Done | `docs/architecture.md`, `docs/api-contract.md`, `docs/MCP_CONNECTION.md`, `docs/docker-dev.md`, `docs/RELEASE_READINESS.md`, `frontend/README.md` |
 
 ---
 
 ## 3. Module & Feature Implementation Matrix
 
-### Backend & Database (Owner: **Codex**)
+### Backend, Database & Workers (Owner: **Codex**)
 
 | Module / Component | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Supabase SQL migrations & indexes | `supabase/migrations/` | Verified on local Supabase | `0001_initial_schema.sql` applied via `npx supabase start`; 15 tables, constraints, indexes, RLS, and triggers verified by `test_postgres.py` |
-| Core app, config, DB & security helpers | `backend/app/core/` | Verified in Docker + live DB | FastAPI, Pydantic settings, asyncpg pool, CORS, error envelope; `GET /api/v1/health` returned `200` (`SELECT 1`) against local Supabase |
-| Identity & Trust Layer | `backend/app/modules/identity/` | Verified (live Supabase + API doubles) | `test_postgres_key_lifecycle_and_constraints` passed against local Supabase DB; live GoTrue signup, API-key creation & revocation verified against local Supabase; 9 HTTP tests pass with doubles |
-| Business Registry & Discovery | `backend/app/modules/businesses/` | Verified (live Supabase + API doubles) | Live `POST /api/v1/businesses` and `GET /api/v1/businesses` verified against local Supabase; unit/isolation HTTP test passes with doubles |
-| Agent Registry & Discovery | `backend/app/modules/agents/` | Verified (live Supabase + API doubles) | Live `POST /api/v1/agents` and `GET /api/v1/agents` verified against local Supabase; unit/isolation HTTP test passes with doubles |
-| Communication Gateway | `backend/app/modules/gateway/` | Not Started | Structured commercial message exchange |
-| Policy Engine | `backend/app/modules/policy/` | Not Started | Budget limits, round caps, mandatory human PO approval gate |
-| Procurement (RFQ, Quotes, Negotiation, POs, Approvals) | `backend/app/modules/procurement/` | Not Started | Core procurement workflow + Buyer/Supplier AI agents |
-| Audit Logs | `backend/app/modules/audit/` | Not Started | Append-only audit recording & query API |
-| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Verified (live Supabase smoke + doubles; Claude/Cursor pending) | Canonical `/mcp/` and no-redirect `/mcp` alias; 5 official-client tests pass with persistence doubles, and `app.scripts.mcp_smoke` passed against live Dockerized backend + local Supabase DB |
+| Supabase SQL migrations (`0001`–`0006`) | `supabase/migrations/` | Verified on local Supabase | Schema, memberships/invitations, catalog, versioned policies, gateway outbox/inbox, RFQs/quotations/negotiations/approvals/POs, hosted agent runs |
+| Identity, Memberships & API Keys | `backend/app/modules/identity/` | Verified (live DB + tests) | JWT + `X-Business-Id` RBAC, `GET /me/businesses`, invitations, HMAC-SHA256 `kav_` REST keys with expiration/revocation |
+| Business & Agent Registries + Runtime | `backend/app/modules/businesses/`, `agents/` | Verified (live DB + UI) | Business/agent registration, discovery, hosted config versions, durable runs + `agent-worker` |
+| Catalog & Deterministic Policy Engine | `backend/app/modules/catalog/`, `policy/` | Verified (live DB + UI) | Supplier SKU catalog, immutable versioned policies, deterministic rule evaluation |
+| Gateway Outbox & Worker | `backend/app/modules/gateway/`, `scripts/outbox_worker.py` | Verified (restart + recovery) | Transactional outbox -> inbox delivery, lease claiming/reaping, retry backoff, dead-letter tracking |
+| Procurement (RFQ → Quote → Negotiate → Approve → PO) | `backend/app/modules/procurement/` | Verified (live DB + E2E UI) | Idempotent mutating routes, item-sum & expiry validation, atomic approval-to-PO creation |
+| Append-only Audit Logs | `backend/app/modules/audit/` | Verified (live DB + UI) | Immutable DB triggers + paginated query route (`limit <= 100`) |
+| Streamable HTTP MCP Gateway | `backend/app/modules/mcp_gateway/` | Verified (official Python client) | `/mcp/` + `/mcp` (12 tools), OAuth 2.1 PKCE metadata & audience/scope enforcement |
 
-### Frontend Pages (Owner: **Emergent**)
+### Frontend Pages (Owner: **Emergent**; Auth/Integration: **Antigravity**)
 
-| Page | Route | Status | Notes |
+| Page / Component | Route / Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Verified (dev & prod build, typecheck, lint, browser QA) | Merged `bdd92f8` from `origin/frontend-emergent` and stabilized for hybrid demo (`NEXT_PUBLIC_USE_MOCKS=rfqs,quotations,approvals,purchase-orders,policies,audit-logs`). Local `@fontsource/*` fonts + `icon.svg` resolve offline/prod build (`next build` passed) and `favicon` 404. `yarn typecheck` and `yarn lint` pass cleanly. |
-| 1. Dashboard | `/` | Hybrid verified (live health & business identity; mock KPIs/activity) | Verified at 1440px, 1366px, and 390px (mobile nav sheet). Shows live backend health (`API 0.1.0`), active business identity (`businessesApi.get`), `"Hybrid · Simulated procurement"` badge, simulated KPIs/approvals/activity, and quick RFQ validation/redirect. |
-| 2. Business Network | `/network` | Live verified (Supabase/FastAPI) | Verified live demo business (`Kavach Demo Supplies 464e0723`), search/category/location filters, detail sheet (long-email wrapping fixed), and live profile `PATCH`. |
-| 3. Agent Registry | `/agents` | Live verified (Supabase/FastAPI) | Fixed `limit=200` -> `100` backend constraint (`422` fix). Verified live supplier agent, role filters, detail sheet, live agent registration (`POST`), and activate/deactivate toggle (`PATCH`). |
-| 4. Procurement | `/procurement` | Simulated verified (mock router) | Clearly marked with `Simulated mode` banner. Verified RFQ form validation/creation, supplier dispatch, comparison view, and PO tab with active demo `business_id` matching (`db.ts`/`router.ts`). |
-| 5. Approvals | `/approvals` | Simulated verified (mock router) | Clearly marked with `Simulated mode` banner. Verified guardrail policy validation/save, status filters, and approval dialog flow. |
-| 6. Agent Integrations | `/integrations` | Live verified (Supabase/FastAPI) | Verified live scoped API key list, disposable key creation, one-time reveal dialog, live revocation (`POST .../revoke`), MCP endpoint URL (`http://localhost:8000/mcp/`), and client configuration snippets. |
-| 7. Activity and Audit | `/audit` | Simulated verified (mock router) | Clearly marked with `Simulated mode` banner. Verified audit table, action filter, JSON payload viewer dialog, and live CSV/JSON file exports. |
-
-> Frontend status: `yarn typecheck`, `yarn lint`, production Docker build (`docker compose -f docker-compose.prod.yml --env-file .env.example build frontend`), warm route HTTP `200` checks across all 7 routes, and authenticated Playwright browser QA (desktop 1440px/1366px and mobile 390px; zero overflow, zero page/console errors, zero HTTP >= 400 responses) all passed. Procurement, policy, approval, and audit modules intentionally remain on the frontend mock router until backend endpoints are implemented.
-
-### QA, Integration & Deployment (Owner: **Antigravity**)
-
-| Workstream | Path | Status | Notes |
-| :--- | :--- | :--- | :--- |
-| Docker development & production builds | `docker-compose.yml`, `docker-compose.prod.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | Verified (dev & prod frontend build) | Dev stack runs healthy (`backend:8000`, `frontend:3000`); `docker compose -f docker-compose.prod.yml --env-file .env.example build frontend` succeeded (`next build` in `42.77s`, static export with local `@fontsource/*` fonts and offline `prod-deps`). |
-| Backend unit & PostgreSQL integration tests | `backend/tests/` | Passed (`19 passed` in `4.11s`) | Executed inside `kavach-backend-dev`: 17 tests using persistence doubles (12 in `test_api.py` + 5 in `test_mcp_client.py`) and 2 live PostgreSQL integration tests (`test_postgres.py`) against migrated local Supabase (unchanged since no `backend/` code changed). |
-| Frontend static & browser QA | `frontend/`, Playwright QA suite | Passed (`typecheck`, `lint`, `build`, all 7 pages) | `yarn typecheck`, `yarn lint` (`✔ No ESLint warnings or errors`), prod `next build`, all 7 routes HTTP `200`, and authenticated Chrome/Playwright walkthrough across all 7 pages passed with 0 overflow, 0 console/page errors, and 0 HTTP >= 400 errors. |
-| External MCP client verification (BYOA) | `backend/tests/test_mcp_client.py`, `backend/app/scripts/mcp_smoke.py` | Official Python MCP SDK verified; HTTP `/mcp` & `/mcp/` verified | `app.scripts.mcp_smoke` passed on both `/mcp/` and `/mcp` with a real scoped business key against local Supabase; unauthenticated `POST /mcp` and `POST /mcp/` both return `401` without redirect; Claude Desktop (HTTPS) and Cursor client checks remain pending. |
+| Supabase SSR Auth, Middleware & Onboarding | `frontend/src/middleware.ts`, `components/auth/` | Verified (live Playwright E2E) | Email/password signup + confirmation state, forgot/reset password, zero-business onboarding, 1/2+ workspace selector, SSR cookie refresh |
+| Live API Client, Polling & Account Menu | `frontend/src/lib/api/`, `components/layout/account-menu.tsx` | Verified (`NEXT_PUBLIC_USE_MOCKS=false`) | Async token fetch + `401` refresh retry, `Idempotency-Key` headers (CORS allowed), real-time background polling |
+| 1. Dashboard | `/` | Live verified | KPIs, quick RFQ launch, approvals queue, recent live audit events |
+| 2. Business Network | `/network` | Live verified | Profile edit, supplier/buyer discovery filters, registration, detail sheet |
+| 3. Agent Registry & Hosted Runtime | `/agents` | Live verified | Register/toggle agents + configure hosted runtime provider/model + execute/poll/cancel runs |
+| 4. Procurement | `/procurement` | Live verified | Outbound/inbound RFQs, live supplier dispatch, quotation submission & comparison, counteroffers, PO list |
+| 5. Approvals & Guardrails | `/approvals` | Live verified | Policy editor (`PUT /policies`), negotiation timeline, human approve/reject & atomic PO link |
+| 6. Agent Integrations | `/integrations` | Live verified | Scoped `kav_` REST key lifecycle, OAuth 2.1 `/mcp/` guidance & snippets, 12 MCP tool catalog |
+| 7. Activity and Audit | `/audit` | Live verified | Live audit filters, JSON payload viewer, paginated CSV/JSON export (`limit=100`) |
 
 ---
 
-## 4. MVP Acceptance Criteria Checklist (4 / 10 Verified Live via Backend/MCP/UI; 6 Simulated in Frontend Demo)
+## 4. MVP Acceptance Criteria Checklist (10 / 10 Verified End-to-End Locally)
 
-- [x] 1. Business registration *(verified via live backend & authenticated UI `/network` against local Supabase)*
-- [x] 2. Agent registration *(verified via live backend & authenticated UI `/agents` against local Supabase)*
-- [x] 3. Business and agent discovery *(verified via REST, MCP `discover_businesses` / `discover_agents`, and authenticated UI against local Supabase)*
-- [x] 4. External MCP-compatible agent connection *(verified via official Python MCP SDK `app.scripts.mcp_smoke` on `/mcp/` & `/mcp` and live API key management in UI `/integrations`; Claude Desktop / Cursor client tests pending)*
-- [ ] 5. RFQ creation and sending *(backend pending; simulated UI flow verified)*
-- [ ] 6. Supplier quotation submission *(backend pending; simulated UI flow verified)*
-- [ ] 7. Quotation comparison *(backend pending; simulated UI flow verified)*
-- [ ] 8. Policy-controlled negotiation *(backend pending; simulated UI flow verified)*
-- [ ] 9. Human approval *(backend pending; simulated UI flow verified)*
-- [ ] 10. Purchase-order creation and audit record *(backend pending; simulated UI flow verified)*
+- [x] 1. Business registration *(verified live via onboarding & `/network`)*
+- [x] 2. Agent registration *(verified live via `/agents` including hosted agent runtime)*
+- [x] 3. Business and agent discovery *(verified via REST, MCP, and UI)*
+- [x] 4. External MCP-compatible agent connection *(12 tools verified via official Python MCP SDK + OAuth test issuer; hosted HTTPS Claude/Cursor check pending Phase 5)*
+- [x] 5. RFQ creation and sending *(verified live via `/procurement` + `outbox-worker`)*
+- [x] 6. Supplier quotation submission *(verified live across separate buyer & supplier browser accounts)*
+- [x] 7. Quotation comparison *(verified live deterministic ranking card)*
+- [x] 8. Policy-controlled negotiation *(verified live `POST /quotations/{id}/negotiate` & `PUT /policies`)*
+- [x] 9. Human approval *(verified live `POST /approvals/{id}/approve` human-only enforcement)*
+- [x] 10. Purchase-order creation and audit record *(verified atomic PO creation + live PostgreSQL `audit_logs` & CSV export)*
 
 ---
 
-## 5. Immediate Next Tasks
+## 5. Verification Summary (`integration/docker-dev`)
 
-### Next Backend Tasks (Codex)
-1. Implement Policy Engine (`backend/app/modules/policy/`) and Communication Gateway (`backend/app/modules/gateway/`).
-2. Implement Procurement workflow routes & agents (`backend/app/modules/procurement/`: RFQs, quotations, comparison, policy-bounded negotiation, human approvals, purchase orders) and Audit Log query routes (`backend/app/modules/audit/`).
-3. Expand MCP Gateway tools for RFQ/quotation/negotiation/approval workflows per `docs/api-contract.md`.
-
-### Next Frontend Tasks (Emergent / Integration)
-1. *(Done)* Configured ESLint (`yarn lint`), resolved `next/font/google` (`Newsreader`) via `@fontsource/*`, configured hybrid demo mocks + Supabase Auth session QA, and verified production `next build` + responsive browser QA.
-2. *(Done)* Added `SessionDialog` (Supabase email/password sign-in/up + Session JWT input + workspace switch + sign-out), `AuthRequiredNotice`, and auth-gated live queries (`useSession` + `enabled`) so unauthenticated browser loads produce zero `401` console errors.
-3. Flip `NEXT_PUBLIC_USE_MOCKS=false` module-by-module once Codex ships backend endpoints for RFQs, quotations, approvals, purchase orders, policies, and audit logs.
-4. Validate Claude Desktop (over HTTPS with `MCP_PUBLIC_URL`) and Cursor MCP client configurations documented in `docs/MCP_CONNECTION.md`.
+- **Backend & Database:** `32 passed` in `6.11s` (`pytest tests -q -p no:cacheprovider` with `KAVACH_TEST_DATABASE_URL` against migrated local Supabase).
+- **Frontend:** `yarn typecheck` (`0` errors), `yarn lint` (`✔ No ESLint warnings or errors`).
+- **Docker Builds & Health:** All 4 dev services (`backend`, `frontend`, `outbox-worker`, `agent-worker`) healthy; all 4 production images (`kavach-prod-*`) built cleanly; all 3 Compose configs (`dev`, `staging`, `prod`) validated.
+- **Playwright Live E2E:** Full buyer-to-supplier live transaction + `outbox-worker` restart + desktop/mobile check passed with `0` findings, `0` console errors, `0` page errors, and `0` HTTP `>= 400` responses.
+- **Pending Phase 5 Production Tasks:** Hosted Supabase provisioning & PITR backups, HTTPS reverse proxy + domain setup, external OAuth 2.1 authorization server for remote MCP clients, live LLM key verification, and staging-to-main release sign-off.

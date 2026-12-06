@@ -38,14 +38,16 @@ export function SubmitQuotationDialog({ rfq, open, onOpenChange, onDone }: { rfq
   const [terms, setTerms] = useState("UPI on delivery");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
-  const total = (Number(unitPrice) || 0) * (Number(qty) || 0);
+  const unitNum = Number(unitPrice) || 0;
+  const qtyNum = Number(qty) || 0;
+  const total = Math.round(unitNum * qtyNum * 100) / 100;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = validate(QuotationSubmitSchema, {
-      supplier_agent_id: agentId, total_price: total, currency: rfq.currency, available_quantity: Number(qty) || 0,
+      supplier_agent_id: agentId || null, total_price: total, currency: rfq.currency, available_quantity: qtyNum,
       delivery_eta: eta ? new Date(eta).toISOString() : "", valid_until: validUntil ? new Date(validUntil).toISOString() : "", terms,
-      items: [{ name: item?.name ?? rfq.title, quantity: Number(qty) || 0, unit: item?.unit ?? "unit", unit_price: Number(unitPrice) || 0 }],
+      items: [{ name: item?.name ?? rfq.title, quantity: qtyNum, unit: item?.unit ?? "unit", unit_price: unitNum }],
     });
     if (!result.success) return setErrors(result.errors);
     setErrors({});

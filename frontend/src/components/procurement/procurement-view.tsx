@@ -26,8 +26,9 @@ export function ProcurementView() {
   const selectedId = params.get("rfq");
   const [direction, setDirection] = useState<RfqDirection>("outbound");
   const [createOpen, setCreateOpen] = useState(false);
-  const rfqs = useApi(() => rfqsApi.list(direction), [direction]);
-  const pos = useApi(() => purchaseOrdersApi.list(), []);
+  const livePoll = isMocked("/rfqs") ? undefined : 8000;
+  const rfqs = useApi(() => rfqsApi.list(direction), [direction], { pollIntervalMs: livePoll });
+  const pos = useApi(() => purchaseOrdersApi.list(), [], { pollIntervalMs: isMocked("/purchase-orders") ? undefined : 8000 });
 
   const select = (id: string) => router.replace(`${pathname}?rfq=${id}`, { scroll: false });
 

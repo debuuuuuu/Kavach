@@ -3,10 +3,10 @@ import { humanize } from "@/lib/format";
 
 const TONES: Record<string, BadgeTone> = {
   active: "success", verified: "success", approved: "success", accepted: "success", awarded: "success", issued: "success",
-  success: "success", allowed: "success", agreed: "success", quoted: "info",
-  sent: "info", negotiating: "info", submitted: "info", counter: "info", in_progress: "info", selected: "info",
-  pending: "warning", pending_approval: "warning", approval_required: "warning", expired: "warning", draft: "neutral",
-  rejected: "danger", revoked: "danger", blocked: "danger", denied: "danger", failure: "danger", cancelled: "danger", reject: "danger",
+  success: "success", allowed: "success", agreed: "success", completed: "success", quoted: "info",
+  sent: "info", negotiating: "info", submitted: "info", counter: "info", in_progress: "info", selected: "info", running: "info",
+  pending: "warning", pending_approval: "warning", approval_required: "warning", expired: "warning", queued: "warning", draft: "neutral",
+  rejected: "danger", revoked: "danger", blocked: "danger", denied: "danger", failure: "danger", failed: "danger", cancelled: "danger", reject: "danger",
   inactive: "neutral", unverified: "neutral", closed: "neutral", accept: "success",
 };
 

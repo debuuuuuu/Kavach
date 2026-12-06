@@ -24,6 +24,7 @@ export type Health = z.infer<typeof HealthSchema>;
 export const PERMISSION_SCOPES = [
   "businesses:read", "businesses:write",
   "agents:read", "agents:write",
+  "catalog:read", "catalog:write",
   "policies:read", "policies:write",
   "rfqs:read", "rfqs:write",
   "quotations:read", "quotations:write",

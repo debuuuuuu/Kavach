@@ -14,7 +14,7 @@ import { AuditFeed } from "@/components/audit/audit-feed";
 import { RfqForm } from "@/components/procurement/rfq-form";
 import { useAuth } from "@/components/auth/auth-provider";
 import { agentsApi, approvalsApi, auditApi, purchaseOrdersApi, rfqsApi } from "@/lib/api";
-import { config } from "@/lib/config";
+import { isMocked } from "@/lib/config";
 import { useApi } from "@/lib/hooks/use-api";
 import { formatMoney, timeAgo } from "@/lib/format";
 
@@ -24,12 +24,12 @@ export function DashboardView() {
   const router = useRouter();
   const { activeBusiness } = useAuth();
   const me = activeBusiness?.id ?? "";
-  const canReadAgents = Boolean(me) || config.allMocked;
-  const rfqs = useApi(() => rfqsApi.list("outbound"), [me]);
-  const approvals = useApi(() => approvalsApi.list("pending"), [me]);
-  const agents = useApi(() => agentsApi.list({ status: "active" }), [me], { enabled: canReadAgents });
-  const pos = useApi(() => purchaseOrdersApi.list(), [me]);
-  const audit = useApi(() => auditApi.list({ limit: 7 }), [me]);
+  const canReadAgents = Boolean(me) || isMocked("/agents");
+  const rfqs = useApi(() => rfqsApi.list("outbound"), [me], { pollIntervalMs: isMocked("/rfqs") ? undefined : 10000 });
+  const approvals = useApi(() => approvalsApi.list("pending"), [me], { pollIntervalMs: isMocked("/approvals") ? undefined : 10000 });
+  const agents = useApi(() => agentsApi.list({ status: "active" }), [me], { enabled: canReadAgents, pollIntervalMs: isMocked("/agents") ? undefined : 15000 });
+  const pos = useApi(() => purchaseOrdersApi.list(), [me], { pollIntervalMs: isMocked("/purchase-orders") ? undefined : 10000 });
+  const audit = useApi(() => auditApi.list({ limit: 7 }), [me], { pollIntervalMs: isMocked("/audit-logs") ? undefined : 10000 });
 
   const activeRfqs = rfqs.data?.items.filter((r) => !INACTIVE_RFQ.includes(r.status)) ?? [];
   const businessLabel = activeBusiness ? `${activeBusiness.name} · ${activeBusiness.location}` : undefined;
