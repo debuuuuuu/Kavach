@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class PolicyUpdate(BaseModel):
@@ -23,6 +23,10 @@ class PolicyVersion(PolicyUpdate):
     version: int
     created_by: UUID | None
     created_at: datetime
+
+    @field_serializer("max_auto_rfq_budget", "max_auto_negotiation_budget", when_used="json")
+    def serialize_amount(self, value: Decimal) -> float:
+        return float(value)
 
 
 class EvaluatedRule(BaseModel):

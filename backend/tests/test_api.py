@@ -315,6 +315,26 @@ def test_viewer_session_cannot_update_business_or_agents(context, monkeypatch):
     }).status_code == 403
 
 
+def test_procurement_scopes_and_human_approval_gate(context, monkeypatch):
+    from app.modules.procurement import rfqs as rfq_service
+
+    client, business, _, _, _, _, _ = context
+    seen = []
+
+    async def list_rfqs(db, tenant, direction, limit, offset):
+        seen.append(tenant)
+        return [], 0
+
+    monkeypatch.setattr(rfq_service, "list_rfqs", list_rfqs)
+    read_key = issue(client, business, ["rfqs:read"])["plaintext_key"]
+    assert client.get("/api/v1/rfqs", headers=bearer(read_key)).json() == {"items": [], "total": 0}
+    assert seen == [business]
+    assert client.post("/api/v1/rfqs", headers=bearer(read_key), json={}).status_code == 403
+    approval_key = issue(client, business, ["approvals:decide"])["plaintext_key"]
+    assert client.post(f"/api/v1/approvals/{uuid4()}/approve", headers=bearer(approval_key),
+                       json={"comment": "No human"}).status_code == 403
+
+
 def test_my_businesses_zero_one_many_and_user_isolation(context, monkeypatch):
     client, business, other, _, _, _, _ = context
     now = datetime.now(UTC)

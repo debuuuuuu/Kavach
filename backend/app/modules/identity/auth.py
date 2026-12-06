@@ -36,6 +36,15 @@ class BusinessContext:
     scopes: frozenset[Scope]
     api_key_id: UUID | None = None
     user_id: UUID | None = None
+    agent_id: UUID | None = None
+
+    @property
+    def actor_type(self) -> str:
+        return "agent" if self.agent_id else "user" if self.user_id else "api_key"
+
+    @property
+    def actor_id(self) -> UUID | None:
+        return self.agent_id or self.user_id or self.api_key_id
 
 
 def invalid_credentials() -> ApiError:
