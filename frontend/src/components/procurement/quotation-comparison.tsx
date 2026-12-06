@@ -22,7 +22,7 @@ function QuoteCard({ row, recommended, selected, budget, actions, index }: { row
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, delay: index * 0.05 }}
-      className={cn("flex flex-col rounded-lg border bg-background/40 p-4 transition-colors", recommended ? "border-sky-500/40" : "border-border", selected && "ring-1 ring-sky-400/40")}
+      className={cn("flex flex-col rounded-[20px] border bg-white p-5 shadow-card transition-colors", recommended ? "border-2 border-ink" : "border-border", selected && "ring-4 ring-lime/70")}
       data-testid={`quote-card-${row.quotation_id}`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -30,9 +30,9 @@ function QuoteCard({ row, recommended, selected, budget, actions, index }: { row
           <p className="text-[11px] font-medium text-slate-500">#{row.rank}</p>
           <p className="truncate text-sm font-semibold text-slate-100">{row.supplier_name}</p>
         </div>
-        {recommended && <Badge tone="info" data-testid={`quote-recommended-${row.quotation_id}`}><Sparkles className="h-3 w-3" /> Best fit</Badge>}
+        {recommended && <Badge tone="success" className="-rotate-3 border-[#C5E81F] bg-lime text-ink" data-testid={`quote-recommended-${row.quotation_id}`}><Sparkles className="h-3 w-3" /> Best fit</Badge>}
       </div>
-      <p className="tabular mt-3 text-2xl font-semibold text-slate-50" data-testid={`quote-price-${row.quotation_id}`}>{formatMoney(row.total_price)}</p>
+      <p className="tabular mt-3 text-3xl font-bold text-ink" data-testid={`quote-price-${row.quotation_id}`}>{formatMoney(row.total_price)}</p>
       <p className={cn("tabular text-xs", row.within_budget ? "text-emerald-300" : "text-red-300")}>
         {row.within_budget ? `${formatMoney(row.budget_delta)} under budget` : `${formatMoney(Math.abs(row.budget_delta))} over ${formatMoney(budget)}`}
       </p>
@@ -49,7 +49,7 @@ function QuoteCard({ row, recommended, selected, budget, actions, index }: { row
       {row.score != null && (
         <div className="mt-3">
           <div className="flex justify-between text-[11px] text-slate-500"><span>Score</span><span className="tabular">{row.score}</span></div>
-          <div className="mt-1 h-1 rounded-full bg-slate-800"><div className="h-1 rounded-full bg-sky-400" style={{ width: `${Math.min(100, row.score)}%` }} /></div>
+          <div className="h-1.5 rounded-full bg-[#EFECE3]"><div className="h-1.5 rounded-full border border-[#C5E81F] bg-lime" style={{ width: `${Math.min(100, row.score)}%` }} /></div>
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">{actions}</div>

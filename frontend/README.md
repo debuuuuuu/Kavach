@@ -4,7 +4,11 @@ Next.js App Router frontend for the Kavach Open Agentic Commerce Network. Owned 
 
 ## Stack
 
-Next.js 15 (App Router) · TypeScript · Tailwind CSS · shadcn/ui (Radix primitives) · Lucide React · Framer Motion · Zod · Sonner (toasts). Dark theme only.
+Next.js 15 (App Router) · TypeScript · Tailwind CSS · shadcn/ui (Radix primitives) · Lucide React · Framer Motion · Zod · Sonner (toasts).
+
+### Visual theme ("tactile paper")
+
+Light warm paper background, white cards, ink-black pill buttons, neon lime (`#DFFF3A`) and coral accents, candy status pills, Newsreader serif display headlines, Plus Jakarta Sans UI, JetBrains Mono for IDs/keys. Tokens live in `src/app/globals.css` (CSS variables) and `tailwind.config.ts`. Note: the Tailwind `slate`, `sky`, `emerald`, `amber`, `red` and `indigo` scales are **remapped** in `tailwind.config.ts` to the light palette (`text-slate-100` = strongest ink, `bg-slate-900` = paper), so prefer the semantic names (`ink`, `paper`, `lime`, `coral`, `zinc-*`) in new code.
 
 ## Getting started
 

@@ -33,11 +33,11 @@ export function CopyButton({ value, label, testId, className }: { value: string;
 
 export function CodeBlock({ code, testId }: { code: string; testId?: string }) {
   return (
-    <div className="relative rounded-md border border-border bg-[#020617]" data-testid={testId}>
+    <div className="relative rounded-2xl border border-ink bg-ink" data-testid={testId}>
       <div className="absolute right-2 top-2">
         <CopyButton value={code} testId={testId ? `${testId}-copy` : undefined} />
       </div>
-      <pre className="overflow-x-auto p-4 pr-14 font-mono text-[12px] leading-relaxed text-slate-300 scrollbar-thin">
+      <pre className="overflow-x-auto p-4 pr-14 font-mono text-[12px] leading-relaxed text-zinc-200 scrollbar-thin">
         <code>{code}</code>
       </pre>
     </div>

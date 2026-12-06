@@ -38,8 +38,8 @@ function EndpointCard() {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 rounded-md border border-border bg-[#020617] px-3 py-2">
-          <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-sky-200" data-testid="mcp-endpoint-url">{endpoint}</code>
+        <div className="flex items-center gap-2 rounded-2xl bg-ink px-3 py-2">
+          <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-lime" data-testid="mcp-endpoint-url">{endpoint}</code>
           <CopyButton value={endpoint} testId="copy-mcp-endpoint-btn" />
         </div>
         <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">

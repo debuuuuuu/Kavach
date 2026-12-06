@@ -1,6 +1,6 @@
 # Kavach — API & MCP Contract (v1 Baseline)
 
-> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented. The official Python MCP client passes over localhost HTTP with persistence doubles. PostgreSQL migration verification and Claude Desktop/Cursor compatibility remain pending. The other routes and MCP tools describe the target contract.
+> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented and verified against the migrated local Supabase stack (`test_postgres.py`, REST registration/discovery, and `app.scripts.mcp_smoke` on `/mcp/` and `/mcp`), alongside `17` unit/official-MCP-client tests using persistence doubles (`19` pytest tests total). Claude Desktop (public HTTPS) and Cursor client compatibility, live authenticated frontend/backend UI flows, and the remaining procurement/policy/gateway/audit endpoints remain pending.
 > **Base URL (REST):** `/api/v1`  
 > **MCP Endpoint (Streamable HTTP):** `/mcp/` (canonical; `/mcp` is an authenticated alias without redirect)
 

@@ -17,12 +17,12 @@ export function SecretRevealDialog({ created, onClose }: { created: ApiKeyCreate
         </DialogHeader>
         {created && (
           <div className="flex flex-col gap-4">
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
+            <div className="flex items-start gap-2 rounded-xl border border-[#FCD34D] bg-[#FEF3C7] p-3 text-xs text-[#78350F]">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
               Store it in your agent&apos;s secret manager. If it is lost, revoke it and create a new key.
             </div>
-            <div className="flex items-center gap-2 rounded-md border border-border bg-[#020617] p-3">
-              <code className="min-w-0 flex-1 break-all font-mono text-[12px] text-sky-200" data-testid="secret-reveal-value">{created.plaintext_key}</code>
+            <div className="flex items-center gap-2 rounded-2xl bg-ink p-3">
+              <code className="min-w-0 flex-1 break-all font-mono text-[12px] text-lime" data-testid="secret-reveal-value">{created.plaintext_key}</code>
               <CopyButton value={created.plaintext_key} testId="secret-reveal-copy-btn" />
             </div>
             <dl className="grid grid-cols-3 gap-3 text-xs">

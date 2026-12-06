@@ -8,7 +8,7 @@ export const Table = ({ className, ...props }: React.HTMLAttributes<HTMLTableEle
 );
 
 export const TableHeader = ({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) => (
-  <thead className={cn("bg-slate-900/60 [&_tr]:border-b [&_tr]:border-border", className)} {...props} />
+  <thead className={cn("bg-paper [&_tr]:border-b [&_tr]:border-border", className)} {...props} />
 );
 
 export const TableBody = ({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) => (
@@ -20,9 +20,9 @@ export const TableRow = ({ className, ...props }: React.HTMLAttributes<HTMLTable
 );
 
 export const TableHead = ({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) => (
-  <th className={cn("h-10 whitespace-nowrap px-4 text-left align-middle text-[11px] font-medium uppercase tracking-wider text-muted-foreground", className)} {...props} />
+  <th className={cn("h-[42px] whitespace-nowrap px-4 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-muted-foreground", className)} {...props} />
 );
 
 export const TableCell = ({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) => (
-  <td className={cn("h-11 px-4 py-2 align-middle", className)} {...props} />
+  <td className={cn("h-12 px-4 py-2 align-middle", className)} {...props} />
 );
