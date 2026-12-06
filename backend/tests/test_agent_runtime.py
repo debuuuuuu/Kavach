@@ -23,6 +23,9 @@ def test_hosted_agents_complete_transaction_and_recover():
         def __init__(self, output): self.output = output
         async def generate(self, *_): return self.output, 100, 100
 
+    class FailingProvider:
+        async def generate(self, *_): raise TimeoutError("model timeout")
+
     async def run():
         conn = await asyncpg.connect(os.environ["KAVACH_TEST_DATABASE_URL"])
         tx = conn.transaction()
@@ -77,6 +80,12 @@ def test_hosted_agents_complete_transaction_and_recover():
             cancelled = await runtime.enqueue(db, buyer, buyer_agent, RunInput(prompt="Cancel"), "cancel")
             assert (await runtime.cancel(db, buyer, cancelled["id"]))["status"] == "cancelled"
             assert await runtime.run_once(db, None, Provider(buyer_output)) is None
+            recovering = await runtime.enqueue(db, buyer, buyer_agent,
+                                               RunInput(prompt="Retry onions"), "retry")
+            await runtime.run_once(db, None, FailingProvider())
+            assert (await runtime.get(db, buyer, recovering["id"]))["status"] == "queued"
+            await runtime.run_once(db, None, Provider(buyer_output))
+            assert (await runtime.get(db, buyer, recovering["id"]))["status"] == "completed"
         finally:
             await tx.rollback()
             await conn.close()
