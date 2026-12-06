@@ -51,7 +51,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Page | Route | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Implemented (mock data); container verified | Branch `frontend-emergent`. Runs in `kavach-frontend-dev` (`http://localhost:3000`, HTTP `200`) and reaches `http://backend:8000/api/v1/health` on `kavach-dev-network`. See `frontend/README.md` |
+| Next.js + Tailwind + shadcn/ui shell | `frontend/` | Implemented (tactile paper theme); dev container & typecheck verified | Merged `bdd92f8` from `origin/frontend-emergent`. Runs healthy in `kavach-frontend-dev` (`http://localhost:3000`, all 7 routes HTTP `200`). `yarn typecheck` passed; `yarn lint` needs ESLint config; prod `next build` blocked on `next/font/google` (`Newsreader`). See `frontend/README.md` |
 | 1. Dashboard | `/` | Implemented (mock data) | KPIs, quick RFQ launch, active RFQs, pending approvals, recent audit |
 | 2. Business Network | `/network` | Implemented (mock data) | Own profile + edit, discovery search/filters, registration, detail sheet |
 | 3. Agent Registry | `/agents` | Implemented (mock data) | Register hosted/external MCP agents, filters, activate/deactivate |
@@ -60,15 +60,15 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | 6. Agent Integrations | `/integrations` | Implemented (mock data) | API key create / one-time reveal / revoke, MCP endpoint, client snippets |
 | 7. Activity and Audit | `/audit` | Implemented (mock data) | Filters, pagination, payload viewer, CSV/JSON export |
 
-> Frontend status: UI flows are verified against in-browser mocks (`frontend/src/lib/mocks`). Live end-to-end verification with `NEXT_PUBLIC_USE_MOCKS=false` against authenticated backend routes is pending.
+> Frontend status: Dev container serves all 7 routes (`HTTP 200`) and `tsc --noEmit` passes (`exit 0`). Live authenticated UI integration (`NEXT_PUBLIC_USE_MOCKS=false`), ESLint setup (`yarn lint`), production `next build` (`Newsreader` font loader), and Chrome DevTools interactive responsive/mock walkthrough remain pending.
 
 ### QA, Integration & Deployment (Owner: **Antigravity**)
 
 | Workstream | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Docker development environment | `docker-compose.yml`, `docker-compose.prod.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | Verified (dev); config-validated (prod) | `docker compose config` passed for dev & prod; dev images built and started healthy (`backend:8000`, `frontend:3000`); connected to local Supabase CLI (`54321`/`54322`) |
+| Docker development environment | `docker-compose.yml`, `docker-compose.prod.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | Verified (dev); prod frontend build blocked | Dev images built and started healthy (`backend:8000`, `frontend:3000`); `docker compose config` passed for dev & prod; `docker-compose.prod.yml` `frontend` build failed at `next build` (`next/font/google` `Newsreader` error in `layout.tsx`) |
 | Backend unit & PostgreSQL integration tests | `backend/tests/` | Passed (`19 passed` in `4.11s`) | Executed inside `kavach-backend-dev`: 17 tests using persistence doubles (12 in `test_api.py` + 5 in `test_mcp_client.py`) and 2 live PostgreSQL integration tests (`test_postgres.py`) against migrated local Supabase |
-| End-to-end API + Frontend integration | — | In progress | Container networking & `/api/v1/health` verified; live authenticated UI flows (`NEXT_PUBLIC_USE_MOCKS=false`) pending |
+| Frontend checks & route verification | `frontend/` | Typecheck & routes passed; lint/browser pending | `yarn typecheck` (`tsc --noEmit`) passed; all 7 routes (`/`, `/network`, `/agents`, `/procurement`, `/approvals`, `/integrations`, `/audit`) returned HTTP `200`; `yarn lint` failed (no ESLint config/package); interactive Chrome inspection blocked (`DevToolsActivePort` missing); live authenticated UI flows (`NEXT_PUBLIC_USE_MOCKS=false`) pending |
 | External MCP client verification (BYOA) | `backend/tests/test_mcp_client.py`, `backend/app/scripts/mcp_smoke.py` | Official Python MCP SDK verified (doubles + live Supabase) | `app.scripts.mcp_smoke` passed on both `/mcp/` and `/mcp` with a real scoped business key against local Supabase; Claude Desktop (HTTPS) and Cursor client checks remain pending |
 
 ---
@@ -96,5 +96,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 3. Expand MCP Gateway tools for RFQ/quotation/negotiation/approval workflows per `docs/api-contract.md`.
 
 ### Next Frontend Tasks (Emergent / Integration)
-1. Verify live end-to-end UI flows against the Dockerized backend (`NEXT_PUBLIC_USE_MOCKS=false`) with a real Supabase Auth session.
-2. Validate Claude Desktop (over HTTPS with `MCP_PUBLIC_URL`) and Cursor MCP client configurations documented in `docs/MCP_CONNECTION.md`.
+1. Configure ESLint (`yarn lint`) and resolve `next/font/google` (`Newsreader`) build issue in `frontend/src/app/layout.tsx` so `yarn build` (`docker-compose.prod.yml`) succeeds.
+2. Run interactive browser responsive & mock-data walkthrough with Chrome remote debugging enabled (`chrome://inspect/#remote-debugging`).
+3. Verify live end-to-end UI flows against the Dockerized backend (`NEXT_PUBLIC_USE_MOCKS=false`) with a real Supabase Auth session.
+4. Validate Claude Desktop (over HTTPS with `MCP_PUBLIC_URL`) and Cursor MCP client configurations documented in `docs/MCP_CONNECTION.md`.
