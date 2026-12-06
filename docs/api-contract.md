@@ -1,6 +1,6 @@
 # Kavach — API & MCP Contract (v1 Baseline)
 
-> **Status:** Contract specification only (endpoints are not yet implemented).  
+> **Status:** Health, API-key management, business registry, agent registry, and the four read-only MCP tools below are implemented with mocked API tests. PostgreSQL migration verification and external MCP client compatibility remain pending. The other routes and MCP tools describe the target contract.
 > **Base URL (REST):** `/api/v1`  
 > **MCP Endpoint (Streamable HTTP):** `/mcp`
 
@@ -30,7 +30,7 @@
    - Backend verifies JWT signature/claims and verifies the user belongs to `X-Business-Id`.
 2. **Scoped Business API Key (`Authorization: Bearer kav_<prefix>_<secret>`):**
    - Used by external MCP-compatible agents (BYOA) and programmatic agent clients.
-   - Backend extracts `<prefix>`, verifies HMAC-SHA256 digest, checks `revoked_at IS NULL` and `expires_at > now()`, binds `business_id` from the key record, and enforces required permission scopes.
+   - Backend extracts `<prefix>`, verifies the HMAC-SHA256 digest, checks that the key is unrevoked and either unexpired or configured without expiration, binds `business_id` from the key record, and enforces required permission scopes.
 
 ### 1.3 Permission Scopes
 - `businesses:read`, `businesses:write`
@@ -50,6 +50,7 @@
 
 ### 2.1 Health
 - `GET /health` — Public liveness/readiness check (`{ "status": "ok", "version": "0.1.0" }`).
+  - Returns `503 DATABASE_UNAVAILABLE` when the PostgreSQL connection is unavailable.
 
 ### 2.2 Business Registry & Discovery (`businesses`)
 - `POST /businesses` — Register a new business.
@@ -67,6 +68,9 @@
   - Returns `201`: `{ "id", "name", "prefix", "scopes", "expires_at", "plaintext_key" }` *(plaintext shown once only)*.
 - `GET /businesses/{business_id}/api-keys` — List API keys (never returns plaintext or hash; returns `id`, `name`, `prefix`, `scopes`, `expires_at`, `revoked_at`, `last_used_at`).
 - `POST /businesses/{business_id}/api-keys/{key_id}/revoke` — Revoke an API key immediately.
+  - Returns `204` for an owned key, including a retry after successful revocation. An unknown key or a key that belongs to a different business returns `404` once membership in the requested business has been verified.
+
+All three key-management endpoints require a dashboard session and verified membership in the business in the path. An omitted or `null` `expires_in_days` creates a key without expiration. The creation response uses `Cache-Control: no-store`.
 
 ### 2.4 Agent Registry & Discovery (`agents`)
 - `POST /agents` — Register an agent as a discoverable business representative.
@@ -168,8 +172,10 @@
 
 | Tool Name | Required Scope | Description |
 | :--- | :--- | :--- |
-| `discover_businesses` | `businesses:read` | Search registered businesses by category, location, or capability |
-| `discover_agents` | `agents:read` | Search discoverable agents by role, category, or capability |
+| `discover_businesses` | `mcp:invoke` + `businesses:read` | Search businesses by category, location, capability, or name (implemented) |
+| `discover_agents` | `mcp:invoke` + `agents:read` | Search active agents by role, category, or capability (implemented) |
+| `get_business_profile` | `mcp:invoke` + `businesses:read` | Get a business profile by ID (implemented) |
+| `get_agent_capabilities` | `mcp:invoke` + `agents:read` | Get registered capabilities and owning business for an agent (implemented) |
 | `create_rfq` | `rfqs:write` | Create a structured RFQ for the authenticated business |
 | `send_rfq` | `rfqs:write` | Dispatch an RFQ to target supplier businesses (policy-checked) |
 | `list_rfqs` | `rfqs:read` | List outbound or inbound RFQs for the authenticated business |

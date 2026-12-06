@@ -11,7 +11,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 ## 1. Current Phase
 
 **Phase 0 — Repository Bootstrap & Architecture Alignment: COMPLETE**  
-**Phase 1 — Core Schema, Auth, Registries & App Shell: NOT STARTED**
+**Phase 1 - Core Schema, Auth, Registries & App Shell: IN PROGRESS**
 
 ---
 
@@ -35,16 +35,16 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Module / Component | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Supabase SQL migrations & indexes | `supabase/migrations/` | Not Started | Core tables, FKs, tenant indexes, RLS |
-| Core app, config, DB & security helpers | `backend/app/core/` | Not Started | FastAPI app entrypoint, Pydantic settings, HMAC key hashing |
-| Identity & Trust Layer | `backend/app/modules/identity/` | Not Started | Scoped API keys, revocation, expiration, JWT/API-key auth |
-| Business Registry & Discovery | `backend/app/modules/businesses/` | Not Started | Registration, profile updates, filtered search |
-| Agent Registry & Discovery | `backend/app/modules/agents/` | Not Started | Hosted vs external representative registration & discovery |
+| Supabase SQL migrations & indexes | `supabase/migrations/` | Implemented, database verification pending | Core tables, tenant-linked foreign keys, indexes, RLS, default policy and append-only audit triggers |
+| Core app, config, DB & security helpers | `backend/app/core/` | API tests passed with doubles | FastAPI, Pydantic settings, PostgreSQL pool, CORS, error envelope, health check |
+| Identity & Trust Layer | `backend/app/modules/identity/` | API tests passed with doubles | Session-based key management, HMAC verification, tenant context, revocation, expiration and scopes |
+| Business Registry & Discovery | `backend/app/modules/businesses/` | API tests passed with doubles; database verification pending | Session-based registration, scoped reads and updates, filtered search |
+| Agent Registry & Discovery | `backend/app/modules/agents/` | API tests passed with doubles; database verification pending | Business-bound registration, capability updates and filtered discovery |
 | Communication Gateway | `backend/app/modules/gateway/` | Not Started | Structured commercial message exchange |
 | Policy Engine | `backend/app/modules/policy/` | Not Started | Budget limits, round caps, mandatory human PO approval gate |
 | Procurement (RFQ, Quotes, Negotiation, POs, Approvals) | `backend/app/modules/procurement/` | Not Started | Core procurement workflow + Buyer/Supplier AI agents |
 | Audit Logs | `backend/app/modules/audit/` | Not Started | Append-only audit recording & query API |
-| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp/` | Not Started | Official Python MCP SDK server at `/mcp` with auth & scope checks |
+| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Protocol-level API tests passed with doubles; external client verification pending | Official Python MCP SDK server at `/mcp/` with four read-only tools, API-key auth and scope checks |
 
 ### Frontend Pages (Owner: **Emergent**)
 
@@ -63,7 +63,7 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 | Workstream | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| Backend unit & tenant-isolation tests | `backend/tests/` | Not Started | Auth, policy enforcement, cross-tenant isolation, E2E flow |
+| Backend unit & tenant-isolation tests | `backend/tests/` | In progress | Twelve API tests passed using test doubles. Two PostgreSQL integration tests require a migrated local Supabase instance. |
 | End-to-end API + Frontend integration | — | Not Started | Verify against `docs/api-contract.md` |
 | External MCP client verification (BYOA) | — | Not Started | Verify authenticated Streamable HTTP tool calls |
 
@@ -87,9 +87,9 @@ This file tracks **verified** implementation progress only. Do not mark any item
 ## 5. Immediate Next Tasks
 
 ### First Backend Tasks (Codex)
-1. **Database Schema (`supabase/migrations/0001_initial_schema.sql`):** Define `businesses`, `business_api_keys`, `agents`, `policies`, `rfqs`, `rfq_items`, `rfq_recipients`, `quotations`, `quotation_items`, `negotiation_rounds`, `approvals`, `purchase_orders`, `commercial_messages`, and `audit_logs` with proper foreign keys and `(business_id, ...)` indexes.
-2. **FastAPI Skeleton & Core (`backend/pyproject.toml`, `backend/app/main.py`, `backend/app/core/`):** Settings validation, Supabase/Postgres pool, standard error handlers, and `GET /api/v1/health`.
-3. **Identity & Policy Foundations:** Hashed API key generation/verification (`kav_<prefix>_<secret>`), scope dependencies, tenant isolation guard, and default business policy seeding.
+1. Apply the initial migration to a local Supabase instance and run the PostgreSQL integration test.
+2. Verify API-key management with a real Supabase dashboard session and business membership.
+3. Implement business and agent registry routes and policy evaluation.
 
 ### First Frontend Tasks (Emergent)
 1. **Next.js App Initialization (`frontend/`):** Initialize Next.js (TypeScript, Tailwind CSS, shadcn/ui, Lucide React, Framer Motion) with a clean enterprise SaaS layout shell and sidebar navigation for the 7 pages.
