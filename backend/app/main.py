@@ -11,7 +11,7 @@ from app.core.config import Settings
 from app.core.database import Database, open_pool
 from app.core.errors import ErrorResponse, install_error_handlers
 from app.modules.identity.routes import router as identity_router
-from app.modules.businesses.routes import router as businesses_router
+from app.modules.businesses.routes import me_router, router as businesses_router
 from app.modules.agents.routes import router as agents_router
 from app.modules.mcp_gateway.server import MCPAuthenticationMiddleware, create_mcp_server
 
@@ -60,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(identity_router, prefix="/api/v1")
     app.include_router(businesses_router, prefix="/api/v1")
+    app.include_router(me_router, prefix="/api/v1")
     app.include_router(agents_router, prefix="/api/v1")
     app.mount("/mcp", mcp_app)
     return app
