@@ -34,7 +34,7 @@ export function Topbar() {
   const [open, setOpen] = useState(false);
   const current = NAV_ITEMS.find((i) => isActive(pathname, i.href));
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md sm:px-6" data-testid="app-topbar">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-paper/85 px-4 backdrop-blur-md sm:px-6" data-testid="app-topbar">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} data-testid="mobile-nav-toggle" aria-label="Open navigation">
         <Menu />
       </Button>

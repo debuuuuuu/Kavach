@@ -4,27 +4,27 @@
 
 @layer base {
   :root {
-    --background: 224 71% 4%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 11%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 47% 11%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 199 92% 60%;
-    --primary-foreground: 224 71% 4%;
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 17%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 91% 71%;
-    --destructive-foreground: 224 71% 4%;
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 199 92% 60%;
-    --outline: 215 19% 35%;
-    color-scheme: dark;
+    --background: 50 27% 95%;
+    --foreground: 240 6% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 6% 10%;
+    --primary: 240 6% 10%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 45 23% 91%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 45 23% 91%;
+    --muted-foreground: 240 4% 34%;
+    --accent: 70 100% 61%;
+    --accent-foreground: 240 6% 10%;
+    --destructive: 8 82% 63%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 50 15% 87%;
+    --input: 50 9% 81%;
+    --ring: 240 6% 10%;
+    --outline: 50 9% 81%;
+    color-scheme: light;
   }
 
   * {
@@ -33,11 +33,11 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-feature-settings: "cv11", "ss01";
   }
 
   ::selection {
-    background: hsl(var(--primary) / 0.3);
+    background: #dfff3a;
+    color: #18181b;
   }
 }
 
@@ -47,6 +47,6 @@
   }
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: hsl(var(--outline)) transparent;
+    scrollbar-color: #d4d2c9 transparent;
   }
 }

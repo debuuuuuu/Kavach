@@ -34,7 +34,7 @@ export function FilterSelect({ value, onChange, options, allLabel, testId, class
 
 export function SegmentedControl<T extends string>({ value, onChange, options, testId }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; count?: number }[]; testId?: string }) {
   return (
-    <div className="inline-flex h-9 items-center gap-1 rounded-md border border-border bg-card p-1" data-testid={testId}>
+    <div className="inline-flex h-10 items-center gap-1 rounded-full border border-border bg-[#EFECE3] p-1" data-testid={testId}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -42,12 +42,12 @@ export function SegmentedControl<T extends string>({ value, onChange, options, t
           onClick={() => onChange(o.value)}
           data-testid={testId ? `${testId}-${o.value}` : undefined}
           className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded px-3 text-xs font-medium transition-colors",
-            value === o.value ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+            "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors",
+            value === o.value ? "bg-ink text-white shadow-tactile" : "text-zinc-600 hover:text-ink",
           )}
         >
           {o.label}
-          {o.count != null && <span className="tabular text-[10px] text-slate-500">{o.count}</span>}
+          {o.count != null && <span className="tabular text-[10px] opacity-60">{o.count}</span>}
         </button>
       ))}
     </div>

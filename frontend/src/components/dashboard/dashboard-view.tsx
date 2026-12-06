@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bot, CheckCircle2, FileText, ShoppingCart } from "lucide-react";
+import { Bot, CheckCircle2, FileText, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { KpiCard } from "@/components/shared/kpi-card";
-import { FadeIn, PageHeader } from "@/components/shared/page-header";
+import { FadeIn } from "@/components/shared/page-header";
+import { DashboardHero } from "./hero";
 import { EmptyState, ErrorState, ListSkeleton } from "@/components/shared/states";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { AuditFeed } from "@/components/audit/audit-feed";
@@ -29,15 +30,7 @@ export function DashboardView() {
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description="Network health, open procurement and decisions waiting on you."
-        actions={
-          <Button asChild data-testid="dashboard-open-procurement-btn">
-            <Link href="/procurement">Open procurement <ArrowRight /></Link>
-          </Button>
-        }
-      />
+      <DashboardHero pending={approvals.data?.total ?? 0} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard index={0} testId="kpi-active-rfqs" label="Active RFQs" icon={FileText} loading={rfqs.loading} value={activeRfqs.length} hint={`${rfqs.data?.total ?? 0} total outbound`} />
@@ -113,7 +106,7 @@ export function DashboardView() {
                           <p className="truncate text-sm text-slate-100">{a.rfq_title}</p>
                           <p className="truncate text-xs text-slate-500">{a.supplier_business_name}</p>
                         </div>
-                        <span className="tabular text-sm font-medium text-amber-200">{formatMoney(a.amount)}</span>
+                        <span className="tabular rounded-full border border-[#FCD34D] bg-[#FDE68A] px-2.5 py-0.5 text-sm font-semibold text-[#78350F] shadow-candy">{formatMoney(a.amount)}</span>
                       </Link>
                     </li>
                   ))}

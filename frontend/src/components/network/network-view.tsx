@@ -26,7 +26,7 @@ const CATEGORIES = ["produce", "groceries", "logistics", "packaging", "restauran
 function MyBusinessCard({ business, onEdit }: { business: Business; onEdit: () => void }) {
   return (
     <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center" data-testid="my-business-card">
-      <div className="flex h-11 w-11 items-center justify-center rounded-md bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#C5E81F] bg-lime text-ink shadow-candy">
         <Building2 className="h-5 w-5" />
       </div>
       <div className="min-w-0 flex-1">
