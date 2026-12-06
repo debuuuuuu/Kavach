@@ -70,6 +70,13 @@ async def verify_user(request: Request, token: str) -> UUID:
     return user_id
 
 
+async def require_verified_user(request: Request, bearer: Bearer) -> UUID:
+    """Verify a dashboard JWT without requiring a selected business."""
+    if bearer is None or bearer.credentials.startswith("kav_"):
+        raise invalid_credentials()
+    return await verify_user(request, bearer.credentials)
+
+
 async def require_user_session(
     request: Request, bearer: Bearer, business_header: BusinessHeader = None,
 ) -> UserSession:

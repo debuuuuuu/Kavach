@@ -8,12 +8,20 @@ from app.core.database import Database
 from app.core.errors import ApiError
 from app.modules.businesses import repository
 from app.modules.businesses.schemas import BusinessCreate, BusinessList, BusinessProfile, BusinessUpdate
-from app.modules.identity.auth import Bearer, BusinessContext, require_business, require_scopes, verify_user
+from app.modules.identity.auth import Bearer, BusinessContext, require_business, require_scopes, require_verified_user, verify_user
 from app.modules.identity.schemas import Scope
 
 router = APIRouter(prefix="/businesses", tags=["businesses"])
+me_router = APIRouter(prefix="/me", tags=["identity"])
 Read = Annotated[BusinessContext, Depends(require_scopes(Scope.BUSINESSES_READ))]
 Write = Annotated[BusinessContext, Depends(require_scopes(Scope.BUSINESSES_WRITE))]
+
+
+@me_router.get("/businesses")
+async def my_businesses(db: Database, user_id: Annotated[UUID, Depends(require_verified_user)]) -> BusinessList:
+    rows = await repository.list_for_user(db, user_id)
+    items = [BusinessProfile(**dict(row)) for row in rows]
+    return BusinessList(items=items, total=len(items))
 
 
 @router.post("", status_code=201)
