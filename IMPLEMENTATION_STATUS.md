@@ -38,14 +38,14 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | :--- | :--- | :--- | :--- |
 | Supabase SQL migrations & indexes | `supabase/migrations/` | Verified on local Supabase | `0001_initial_schema.sql` applied via `npx supabase start`; 15 tables, constraints, indexes, RLS, and triggers verified by `test_postgres.py` |
 | Core app, config, DB & security helpers | `backend/app/core/` | Verified in Docker + live DB | FastAPI, Pydantic settings, asyncpg pool, CORS, error envelope; `GET /api/v1/health` returned `200` (`SELECT 1`) against local Supabase |
-| Identity & Trust Layer | `backend/app/modules/identity/` | Verified (DB repo + API doubles) | `test_postgres_key_lifecycle_and_constraints` passed against local Supabase DB; HTTP session/auth verified with API test doubles & Supabase Auth `/auth/v1/settings` reachable (`200`) |
-| Business Registry & Discovery | `backend/app/modules/businesses/` | API tests passed with doubles; database verification pending | Session-based registration, scoped reads and updates, filtered search |
-| Agent Registry & Discovery | `backend/app/modules/agents/` | API tests passed with doubles; database verification pending | Business-bound registration, capability updates and filtered discovery |
+| Identity & Trust Layer | `backend/app/modules/identity/` | Verified (live Supabase + API doubles) | `test_postgres_key_lifecycle_and_constraints` passed against local Supabase DB; live GoTrue signup, API-key creation & revocation verified against local Supabase; 9 HTTP tests pass with doubles |
+| Business Registry & Discovery | `backend/app/modules/businesses/` | Verified (live Supabase + API doubles) | Live `POST /api/v1/businesses` and `GET /api/v1/businesses` verified against local Supabase; unit/isolation HTTP test passes with doubles |
+| Agent Registry & Discovery | `backend/app/modules/agents/` | Verified (live Supabase + API doubles) | Live `POST /api/v1/agents` and `GET /api/v1/agents` verified against local Supabase; unit/isolation HTTP test passes with doubles |
 | Communication Gateway | `backend/app/modules/gateway/` | Not Started | Structured commercial message exchange |
 | Policy Engine | `backend/app/modules/policy/` | Not Started | Budget limits, round caps, mandatory human PO approval gate |
 | Procurement (RFQ, Quotes, Negotiation, POs, Approvals) | `backend/app/modules/procurement/` | Not Started | Core procurement workflow + Buyer/Supplier AI agents |
 | Audit Logs | `backend/app/modules/audit/` | Not Started | Append-only audit recording & query API |
-| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Official SDK client over localhost HTTP passed with persistence doubles; live Supabase and named client verification pending | Canonical `/mcp/` and no-redirect `/mcp` alias; four read-only tools, per-request API-key auth, scope checks and audits |
+| Centralized MCP Gateway (Streamable HTTP) | `backend/app/modules/mcp_gateway/` | Verified (live Supabase smoke + doubles; Claude/Cursor pending) | Canonical `/mcp/` and no-redirect `/mcp` alias; 5 official-client tests pass with persistence doubles, and `app.scripts.mcp_smoke` passed against live Dockerized backend + local Supabase DB |
 
 ### Frontend Pages (Owner: **Emergent**)
 
@@ -67,18 +67,18 @@ This file tracks **verified** implementation progress only. Do not mark any item
 | Workstream | Path | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | Docker development environment | `docker-compose.yml`, `docker-compose.prod.yml`, `backend/Dockerfile`, `frontend/Dockerfile` | Verified (dev); config-validated (prod) | `docker compose config` passed for dev & prod; dev images built and started healthy (`backend:8000`, `frontend:3000`); connected to local Supabase CLI (`54321`/`54322`) |
-| Backend unit & PostgreSQL integration tests | `backend/tests/` | Verification pending after MCP merge | Re-running combined suite (`test_api.py`, `test_mcp_client.py`, `test_postgres.py`) against migrated local Supabase |
-| End-to-end API + Frontend integration | — | In progress | Container networking & `/api/v1/health` verified; live authenticated UI flows pending |
-| External MCP client verification (BYOA) | `backend/tests/test_mcp_client.py` | Official SDK client verified locally with persistence doubles | Claude Desktop, Cursor, and live database smoke test pending verification |
+| Backend unit & PostgreSQL integration tests | `backend/tests/` | Passed (`19 passed` in `4.11s`) | Executed inside `kavach-backend-dev`: 17 tests using persistence doubles (12 in `test_api.py` + 5 in `test_mcp_client.py`) and 2 live PostgreSQL integration tests (`test_postgres.py`) against migrated local Supabase |
+| End-to-end API + Frontend integration | — | In progress | Container networking & `/api/v1/health` verified; live authenticated UI flows (`NEXT_PUBLIC_USE_MOCKS=false`) pending |
+| External MCP client verification (BYOA) | `backend/tests/test_mcp_client.py`, `backend/app/scripts/mcp_smoke.py` | Official Python MCP SDK verified (doubles + live Supabase) | `app.scripts.mcp_smoke` passed on both `/mcp/` and `/mcp` with a real scoped business key against local Supabase; Claude Desktop (HTTPS) and Cursor client checks remain pending |
 
 ---
 
-## 4. MVP Acceptance Criteria Checklist (0 / 10 Verified)
+## 4. MVP Acceptance Criteria Checklist (4 / 10 Verified via Backend/MCP; Full UI & Procurement Pending)
 
-- [ ] 1. Business registration
-- [ ] 2. Agent registration
-- [ ] 3. Business and agent discovery
-- [ ] 4. External MCP-compatible agent connection
+- [x] 1. Business registration *(verified via `POST /api/v1/businesses` against local Supabase; UI live wiring pending)*
+- [x] 2. Agent registration *(verified via `POST /api/v1/agents` against local Supabase; UI live wiring pending)*
+- [x] 3. Business and agent discovery *(verified via REST & MCP `discover_businesses` / `discover_agents` against local Supabase)*
+- [x] 4. External MCP-compatible agent connection *(verified via official Python MCP SDK `app.scripts.mcp_smoke` on `/mcp/` and `/mcp`; Claude Desktop / Cursor client tests pending)*
 - [ ] 5. RFQ creation and sending
 - [ ] 6. Supplier quotation submission
 - [ ] 7. Quotation comparison
@@ -90,12 +90,11 @@ This file tracks **verified** implementation progress only. Do not mark any item
 
 ## 5. Immediate Next Tasks
 
-### First Backend Tasks (Codex)
-1. Apply the initial migration to a local Supabase instance and run the PostgreSQL integration test.
-2. Verify API-key management with a real Supabase dashboard session and business membership.
-3. Implement business and agent registry routes and policy evaluation.
+### Next Backend Tasks (Codex)
+1. Implement Policy Engine (`backend/app/modules/policy/`) and Communication Gateway (`backend/app/modules/gateway/`).
+2. Implement Procurement workflow routes & agents (`backend/app/modules/procurement/`: RFQs, quotations, comparison, policy-bounded negotiation, human approvals, purchase orders) and Audit Log query routes (`backend/app/modules/audit/`).
+3. Expand MCP Gateway tools for RFQ/quotation/negotiation/approval workflows per `docs/api-contract.md`.
 
-### First Frontend Tasks (Emergent)
-1. **Next.js App Initialization (`frontend/`):** Initialize Next.js (TypeScript, Tailwind CSS, shadcn/ui, Lucide React, Framer Motion) with a clean enterprise SaaS layout shell and sidebar navigation for the 7 pages.
-2. **Typed API Client & Schemas (`frontend/src/lib/`):** Build strict TypeScript types + Zod schemas matching `docs/api-contract.md`.
-3. **Business Network & Agent Integrations Pages (`/network`, `/integrations`):** Enable business onboarding/discovery and API key + MCP connection setup first so backend/MCP integration can be tested immediately.
+### Next Frontend Tasks (Emergent / Integration)
+1. Verify live end-to-end UI flows against the Dockerized backend (`NEXT_PUBLIC_USE_MOCKS=false`) with a real Supabase Auth session.
+2. Validate Claude Desktop (over HTTPS with `MCP_PUBLIC_URL`) and Cursor MCP client configurations documented in `docs/MCP_CONNECTION.md`.

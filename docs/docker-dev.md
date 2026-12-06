@@ -80,6 +80,11 @@ Invoke-WebRequest -Uri "http://127.0.0.1:3000" -UseBasicParsing
 docker compose exec -e KAVACH_TEST_DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres backend pytest tests -q -p no:cacheprovider
 ```
 
+### Run Live MCP Smoke Test Inside Docker
+```powershell
+docker compose exec -T -e KAVACH_MCP_URL=http://127.0.0.1:8000/mcp/ -e KAVACH_MCP_TEST_TOKEN=<business-api-key> backend python -m app.scripts.mcp_smoke
+```
+
 ### View Logs & Debug Inside Containers
 ```powershell
 docker compose logs -f backend
