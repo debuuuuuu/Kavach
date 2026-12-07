@@ -35,6 +35,8 @@ Supabase's documented OAuth scopes are standard OIDC scopes; Kavach tool scopes 
 
 Local check on 2026-12-07: the checked-in `supabase/config.jsonc` has `auth.oauth_server.enabled=false`. The local OAuth authorization-server discovery endpoint returned `404`; OIDC discovery returned `200` and advertised S256 PKCE. A live authorization-code exchange could not be verified until the OAuth server and consent experience are enabled. The local tests cover hook SQL, signed tokens, live grants and MCP tool execution.
 
+Hosted verification on 2026-12-07 (`ufdnzkulwobwcfloirjb`): migration `0007_mcp_oauth_grants.sql` (with `kavach_mcp_access_token_hook_v1`), `auth.hook.custom_access_token`, and `public.mcp_oauth_settings` (`http://localhost:8000/mcp`) were configured alongside OAuth discovery (`/.well-known/oauth-authorization-server` `200`) and ES256 JWKS. Live authorization-code + S256 PKCE issuance issued an ES256 token containing `aud`, `business_id`, `kav_grant_id`, preserved OIDC scopes, granted Kavach tool scopes, and `mcp:invoke`, while tokens without an active grant or after grant revocation reverted to `aud: "authenticated"`. Requesting an alternate `resource` value (`https://evil-other-server.example/mcp`) with the dedicated client still returned `aud: "http://localhost:8000/mcp"`, confirming Supabase Auth does not enforce or forward RFC 8707 `resource` to the hook and restricting V1 to operator-approved dedicated MCP clients in `public.mcp_oauth_clients`. Live public `/mcp/` endpoint verification against the hosted database remains pending until hosted backend `DATABASE_URL` credentials and target public `MCP_PUBLIC_URL` are provided.
+
 ## References
 
 - [Supabase OAuth flows](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows)
