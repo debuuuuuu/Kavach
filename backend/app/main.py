@@ -12,8 +12,8 @@ from app.core.config import Settings
 from app.core.database import Database, open_pool
 from app.core.errors import ErrorResponse, install_error_handlers
 from app.modules.identity.routes import router as identity_router
-from app.modules.identity.schemas import Scope
 from app.modules.identity.membership_routes import router as membership_router
+from app.modules.identity.oauth_grants import router as oauth_grants_router
 from app.modules.businesses.routes import me_router, router as businesses_router
 from app.modules.agents.routes import router as agents_router
 from app.modules.agents.runtime_routes import router as agent_runtime_router
@@ -73,12 +73,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "resource": settings.mcp_resource,
             "authorization_servers": [str(settings.mcp_oauth_issuer).rstrip("/")],
-            "scopes_supported": [scope.value for scope in Scope],
             "bearer_methods_supported": ["header"],
         }
 
     app.include_router(identity_router, prefix="/api/v1")
     app.include_router(membership_router, prefix="/api/v1")
+    app.include_router(oauth_grants_router, prefix="/api/v1")
     app.include_router(businesses_router, prefix="/api/v1")
     app.include_router(me_router, prefix="/api/v1")
     app.include_router(agents_router, prefix="/api/v1")
