@@ -25,7 +25,7 @@ from app.scripts.mcp_smoke import EXPECTED_TOOLS, structured_result
 
 @pytest.fixture
 def running_mcp(monkeypatch):
-    business_id, user_id = uuid4(), uuid4()
+    business_id, user_id, grant_id, client_id = uuid4(), uuid4(), uuid4(), uuid4()
     private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     jwk = json.loads(RSAAlgorithm.to_jwk(private_key.public_key()))
     jwk.update(kid="test", alg="RS256")
@@ -42,7 +42,12 @@ def running_mcp(monkeypatch):
 
     class Pool:
         async def close(self): pass
-        async def fetchval(self, query, *args): return args == (business_id, user_id)
+        async def fetchval(self, query, *args):
+            return "owner" if args == (business_id, user_id) else None
+        async def fetchrow(self, query, *args):
+            if args == (grant_id, user_id, client_id, business_id):
+                return {"scopes": [scope for scope in active_scopes], "agent_id": None}
+            return None
         async def execute(self, query, *args): events.append(args[3])
 
     async def open_pool(_): return Pool()
@@ -64,12 +69,17 @@ def running_mcp(monkeypatch):
     else:
         raise RuntimeError("MCP server failed to start")
 
-    def issue(scopes, *, audience=url, expires=3600, business=business_id):
+    active_scopes = []
+    def issue(scopes, *, audience=url, expires=3600, business=business_id,
+              include_grant=True):
+        active_scopes[:] = [scope for scope in scopes if scope != "mcp:invoke"]
         now = datetime.now(UTC)
-        return jwt.encode({"iss": issuer, "sub": str(user_id), "aud": audience,
+        claims = {"iss": issuer, "sub": str(user_id), "aud": audience,
                            "business_id": str(business), "scope": " ".join(scopes),
-                           "iat": now, "exp": now+timedelta(seconds=expires)},
-                          private_key, algorithm="RS256", headers={"kid": "test"})
+                           "iat": now, "exp": now+timedelta(seconds=expires)}
+        if include_grant:
+            claims.update(client_id=str(client_id), kav_grant_id=str(grant_id))
+        return jwt.encode(claims, private_key, algorithm="RS256", headers={"kid": "test"})
     try:
         yield url, issue, events
     finally:
@@ -104,10 +114,11 @@ def test_oauth_metadata_challenges_audience_and_legacy_key_rejection(running_mcp
         assert metadata.status_code == 200
         assert metadata.json()["resource"] == url
         for token, expected in (("kav_legacy", 401),
+                                (issue(["mcp:invoke"], include_grant=False), 401),
                                 (issue(["mcp:invoke"], audience="https://elsewhere.test"), 401),
                                 (issue(["mcp:invoke"], expires=-120), 401),
                                 (issue(["businesses:read"]), 403),
-                                (issue(["mcp:invoke"], business=uuid4()), 403)):
+                                (issue(["mcp:invoke"], business=uuid4()), 401)):
             response = client.post(url+"/", headers={"Authorization": f"Bearer {token}"},
                                    json={"jsonrpc": "2.0", "id": 1, "method": "initialize",
                                          "params": {"protocolVersion": "2025-06-18",
@@ -138,5 +149,9 @@ def test_transactional_mcp_tool_passes_tenant_and_idempotency(running_mcp, monke
                 result = await session.call_tool("create_rfq", payload)
                 assert not result.isError, result.content
                 assert json.loads(result.content[0].text)["status"] == "draft"
+                denied = await session.call_tool("request_po_approval", {
+                    "quotation_id": str(uuid4()), "idempotency_key": "approval-no-scope"})
+                assert denied.isError
+                assert "approvals:request" in denied.content[0].text
     asyncio.run(run())
     assert len(created) == 1 and created[0][1:] == ("50 kg onions", "mcp-onions-1")
