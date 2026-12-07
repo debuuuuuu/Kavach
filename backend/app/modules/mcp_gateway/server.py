@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 
 class MCPAuthenticationMiddleware:
-    """Keep the verified key context alive until the ASGI response completes."""
+    """Keep the verified OAuth context alive until the ASGI response completes."""
 
     def __init__(self, app):
         self.app = app
@@ -45,7 +45,7 @@ class MCPAuthenticationMiddleware:
             context = await oauth.authenticate(request)
         except ApiError as exc:
             auth_header = (oauth.challenge(request, invalid=True) if exc.status == 401 else
-                           oauth.challenge(request, scope="mcp:invoke") if exc.status == 403 else None)
+                           oauth.challenge(request, insufficient=True) if exc.status == 403 else None)
             response = error_response(exc, {"WWW-Authenticate": auth_header} if auth_header else None)
             await response(scope, receive, send)
             return
@@ -202,7 +202,7 @@ def create_mcp_server(settings: Settings) -> FastMCP:
     @mcp.tool()
     async def request_po_approval(quotation_id: UUID, idempotency_key: str) -> dict:
         """Request human approval for a quotation; agents cannot decide it."""
-        context = await require(Scope.RFQS_WRITE, "request_po_approval")
+        context = await require(Scope.APPROVALS_REQUEST, "request_po_approval")
         return await safe_result(approvals.request(db_var.get(), context, quotation_id, idempotency_key))
 
     @mcp.tool()

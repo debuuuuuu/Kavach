@@ -18,6 +18,9 @@ from app.core.config import Settings
 @pytest.mark.skipif(not os.getenv("KAVACH_TEST_DATABASE_URL"), reason="local migrated Supabase required")
 def test_external_agents_exchange_live_rfq_and_quote_over_mcp(monkeypatch):
     ids = {}
+    client_id = uuid4()
+    role_scopes = {"buyer": ["rfqs:write", "rfqs:read", "quotations:read"],
+                   "supplier": ["rfqs:read", "quotations:write"]}
 
     class Pool:
         def __init__(self, conn, tx):
@@ -34,6 +37,11 @@ def test_external_agents_exchange_live_rfq_and_quote_over_mcp(monkeypatch):
         conn = await asyncpg.connect(os.environ["KAVACH_TEST_DATABASE_URL"])
         tx = conn.transaction()
         await tx.start()
+        await conn.execute(
+            "INSERT INTO auth.oauth_clients(id,registration_type,redirect_uris,grant_types,"
+            "token_endpoint_auth_method) VALUES($1,'dynamic','[\"https://example.test/cb\"]',"
+            "'[\"authorization_code\"]','none')", client_id)
+        await conn.execute("INSERT INTO public.mcp_oauth_clients(oauth_client_id) VALUES($1)", client_id)
         for role in ("buyer", "supplier"):
             business = await conn.fetchval(
                 "INSERT INTO public.businesses (name,category,location,contact_email) "
@@ -41,7 +49,17 @@ def test_external_agents_exchange_live_rfq_and_quote_over_mcp(monkeypatch):
             agent = await conn.fetchval(
                 "INSERT INTO public.agents (business_id,name,role,hosting_mode) "
                 "VALUES ($1,$2,$3,'external_mcp') RETURNING id", business, role, role)
-            ids[role] = (business, agent)
+            user = uuid4()
+            await conn.execute("INSERT INTO auth.users(id) VALUES($1)", user)
+            await conn.execute(
+                "INSERT INTO public.business_memberships(business_id,user_id,role) "
+                "VALUES($1,$2,'owner')", business, user)
+            grant = await conn.fetchval(
+                "INSERT INTO public.mcp_oauth_grants(user_id,oauth_client_id,business_id,agent_id,"
+                "scopes,status,expires_at,activated_at) "
+                "VALUES($1,$2,$3,$4,$5,'active',now()+interval '1 day',now()) RETURNING id",
+                user, client_id, business, agent, role_scopes[role])
+            ids[role] = (business, agent, user, grant)
         return Pool(conn, tx)
 
     monkeypatch.setattr(main, "open_pool", open_pool)
@@ -58,10 +76,11 @@ def test_external_agents_exchange_live_rfq_and_quote_over_mcp(monkeypatch):
     app.state.mcp_jwks_cache = (datetime.now(UTC)+timedelta(hours=1), {"local-test": jwk})
 
     def token(role, scopes):
-        business, agent = ids[role]
+        business, agent, user, grant = ids[role]
         now = datetime.now(UTC)
-        return jwt.encode({"iss": issuer, "aud": audience, "sub": str(agent),
+        return jwt.encode({"iss": issuer, "aud": audience, "sub": str(user),
                            "business_id": str(business), "agent_id": str(agent),
+                           "client_id": str(client_id), "kav_grant_id": str(grant),
                            "scope": " ".join(["mcp:invoke", *scopes]),
                            "iat": now, "exp": now+timedelta(hours=1)},
                           private_key, algorithm="RS256", headers={"kid": "local-test"})
@@ -79,8 +98,8 @@ def test_external_agents_exchange_live_rfq_and_quote_over_mcp(monkeypatch):
         return json.loads(result["content"][0]["text"])
 
     with TestClient(app) as client:
-        buyer_scopes = ["rfqs:write", "rfqs:read", "quotations:read"]
-        supplier_scopes = ["rfqs:read", "quotations:write"]
+        buyer_scopes = role_scopes["buyer"]
+        supplier_scopes = role_scopes["supplier"]
         body = {"title": "50 kg onions", "category": "produce", "budget_limit": "2000",
                 "currency": "INR", "delivery_by": (datetime.now(UTC)+timedelta(days=2)).isoformat(),
                 "delivery_location": "Pune", "items": [{"name": "Onions", "quantity": "50", "unit": "kg"}]}

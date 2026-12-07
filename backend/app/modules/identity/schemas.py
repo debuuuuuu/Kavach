@@ -20,6 +20,7 @@ class Scope(StrEnum):
     QUOTATIONS_WRITE = "quotations:write"
     NEGOTIATIONS_WRITE = "negotiations:write"
     APPROVALS_READ = "approvals:read"
+    APPROVALS_REQUEST = "approvals:request"
     APPROVALS_DECIDE = "approvals:decide"
     ORDERS_READ = "orders:read"
     AUDIT_READ = "audit:read"

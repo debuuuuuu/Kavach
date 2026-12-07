@@ -6,9 +6,9 @@ Base URL: `/api/v1`. JSON requests and responses. Standard error: `{"error":{"co
 
 - Dashboard REST calls use a Supabase access token plus `X-Business-Id` for business-scoped routes. The server verifies the user against GoTrue and checks an active membership.
 - Programmatic REST calls may use a `kav_` business API key with explicit scopes. Keys are hashed, can expire or be revoked, and are bound to one business.
-- Remote MCP calls use **OAuth access tokens** issued for `MCP_PUBLIC_URL`. `kav_` keys and ordinary Supabase dashboard JWTs are rejected at `/mcp/`. Configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_JWKS_URL`, and `MCP_PUBLIC_URL`. The authorization server must support OAuth 2.1 authorization code with PKCE, resource indicators, and signed JWT access tokens containing `iss`, `aud`, `exp`, `iat`, `sub`, `business_id`, and space-delimited `scope`. External agents additionally carry `agent_id` and must be active `external_mcp` agents. Human subjects must have active local membership.
+- Remote MCP calls use **OAuth access tokens** issued for `MCP_PUBLIC_URL`. `kav_` keys and ordinary Supabase dashboard JWTs are rejected at `/mcp/`. Configure `MCP_OAUTH_ISSUER`, `MCP_OAUTH_JWKS_URL`, and `MCP_PUBLIC_URL`. Tokens require `iss`, sole `aud` equal to the MCP resource, `exp`, `iat`, user `sub`, OAuth `client_id`, `business_id`, `kav_grant_id`, and space-delimited `scope` including `mcp:invoke`. The gateway checks the live grant, membership, role, and optional external agent on every call.
 - MCP Protected Resource Metadata: `GET /.well-known/oauth-protected-resource/mcp`. Missing/invalid tokens receive `401` with `WWW-Authenticate: Bearer resource_metadata="..."`; insufficient scopes receive `403` with an authorization challenge. No OAuth issuer means MCP fails closed with `503`.
-- Core scopes: `businesses:read/write`, `agents:read/write`, `catalog:read/write`, `policies:read/write`, `rfqs:read/write`, `quotations:read/write`, `negotiations:write`, `approvals:read/decide`, `orders:read`, `audit:read`, `mcp:invoke`. `approvals:decide` is only accepted from a verified human dashboard session.
+- Core scopes: `businesses:read/write`, `agents:read/write`, `catalog:read/write`, `policies:read/write`, `rfqs:read/write`, `quotations:read/write`, `negotiations:write`, `approvals:read/request/decide`, `orders:read`, `audit:read`, `mcp:invoke`. `approvals:decide` is only accepted from a verified human dashboard session.
 
 ## REST routes
 
@@ -43,7 +43,20 @@ The Streamable HTTP endpoint is `/mcp/` (`/mcp` is an alias). Every tool also ne
 | `submit_quotation` | `quotations:write` |
 | `compare_quotations` | `quotations:read` |
 | `negotiate_quotation` | `negotiations:write` |
-| `request_po_approval` | `rfqs:write` |
+| `request_po_approval` | `approvals:request` |
 | `get_audit_logs` | `audit:read` |
+
+### MCP OAuth business grants (dashboard bearer JWT)
+
+All endpoints require a Supabase dashboard bearer token. The authenticated user must have an active membership in `{business_id}`. `X-Business-Id` is not used to select the grant business. The path business is verified against membership and role. Responses include `Cache-Control: no-store`.
+
+| Method and path | Body | Result |
+| --- | --- | --- |
+| `POST /api/v1/businesses/{business_id}/mcp-oauth-grants` | `{ "oauth_client_id": "<registered-client-uuid>", "agent_id": null, "scopes": ["rfqs:read"], "expires_in_days": 30 }` | `201` pending grant |
+| `POST /api/v1/businesses/{business_id}/mcp-oauth-grants/{grant_id}/activate` | none | `200` active grant; `409 ACTIVE_GRANT_EXISTS` if the same user/client already has an active grant |
+| `GET /api/v1/businesses/{business_id}/mcp-oauth-grants` | none | `200` active grants owned by the signed-in user, including expired grants that need revocation before replacement |
+| `POST /api/v1/businesses/{business_id}/mcp-oauth-grants/{grant_id}/revoke` | none | `200` revoked grant |
+
+Grant response fields: `id`, `user_id`, `oauth_client_id`, `business_id`, optional `agent_id`, `scopes`, `status`, `created_at`, `updated_at`, `expires_at`, optional `activated_at` and `revoked_at`. The client must be approved in `public.mcp_oauth_clients`. `mcp:invoke` is implicit; `approvals:decide` cannot be delegated through MCP. Scope requests are limited by the current membership role. Binding an external agent requires owner, admin or agent manager role and an active `external_mcp` agent owned by the business. Only one active business grant per user and OAuth client is allowed. To switch workspace, revoke the current grant and activate a pending grant for the new business. A fresh authorization-code flow with PKCE is recommended; an OAuth refresh for the same user/client can also pick up the new grant. Old access tokens fail the live grant check immediately.
 
 The transactional tools invoke the same domain services as REST and require a caller-generated `idempotency_key` for writes. They cannot approve a PO. See [MCP connection guide](MCP_CONNECTION.md) for token setup.

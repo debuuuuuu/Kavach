@@ -23,7 +23,7 @@ ROLE_SCOPES: dict[MembershipRole, frozenset[Scope]] = {
     MembershipRole.ADMIN: frozenset(Scope),
     MembershipRole.PROCUREMENT_MANAGER: READ_SCOPES | frozenset({
         Scope.CATALOG_WRITE, Scope.RFQS_WRITE, Scope.QUOTATIONS_WRITE, Scope.NEGOTIATIONS_WRITE,
-        Scope.APPROVALS_DECIDE,
+        Scope.APPROVALS_REQUEST, Scope.APPROVALS_DECIDE,
     }),
     MembershipRole.AGENT_MANAGER: READ_SCOPES | frozenset({Scope.AGENTS_WRITE}),
     MembershipRole.VIEWER: READ_SCOPES,
