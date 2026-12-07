@@ -72,7 +72,7 @@ def running_mcp(monkeypatch):
     active_scopes = []
     def issue(scopes, *, audience=url, expires=3600, business=business_id,
               include_grant=True):
-        active_scopes[:] = [scope for scope in scopes if scope != "mcp:invoke"]
+        active_scopes[:] = [scope for scope in scopes if ":" in scope and scope != "mcp:invoke"]
         now = datetime.now(UTC)
         claims = {"iss": issuer, "sub": str(user_id), "aud": audience,
                            "business_id": str(business), "scope": " ".join(scopes),
@@ -90,7 +90,7 @@ def running_mcp(monkeypatch):
 
 def test_official_mcp_client_and_scoped_tools(running_mcp):
     url, issue, events = running_mcp
-    token = issue(["mcp:invoke", "businesses:read"])
+    token = issue(["openid", "email", "mcp:invoke", "businesses:read"])
 
     async def run():
         async with streamablehttp_client(url+"/", headers={"Authorization": f"Bearer {token}"}) as (read, write, _):

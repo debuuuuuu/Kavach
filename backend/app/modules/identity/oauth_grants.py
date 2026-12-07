@@ -137,7 +137,7 @@ async def list_active_grants(business_id: UUID, user_id: DashboardUser,
     await require_membership(db, business_id, user_id)
     rows = await db.fetch(
         f"SELECT {FIELDS} FROM public.mcp_oauth_grants WHERE user_id=$1 AND business_id=$2 "
-        "AND status='active' AND expires_at>now() ORDER BY created_at DESC", user_id, business_id)
+        "AND status='active' ORDER BY created_at DESC", user_id, business_id)
     response.headers["Cache-Control"] = "no-store"
     return [GrantView(**dict(row)) for row in rows]
 

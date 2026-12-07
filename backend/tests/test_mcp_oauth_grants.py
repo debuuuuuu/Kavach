@@ -100,7 +100,7 @@ def test_oauth_tokens_require_live_grant_and_role(monkeypatch):
                                                                  {"current": jwk})))
 
     def issue(*, key=private, kid="current", aud=resource, expires=3600,
-              scopes="rfqs:write mcp:invoke", agent_id=None, client_id=client,
+              scopes="openid email rfqs:write mcp:invoke", agent_id=None, client_id=client,
               include_grant=True):
         now = datetime.now(UTC)
         claims = {"iss": settings.mcp_oauth_issuer, "sub": str(user), "aud": aud,

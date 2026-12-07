@@ -34,7 +34,10 @@ def test_grant_hook_issuance_revocation_membership_and_agent_suspension():
                 "DO UPDATE SET resource_audience=excluded.resource_audience")
             event = {"user_id": str(user), "authentication_method": "oauth_provider/authorization_code",
                      "claims": {"sub": str(user), "client_id": str(client), "aud": "authenticated",
-                                "iss": "https://auth.example.test", "role": "authenticated"}}
+                                "iss": "https://auth.example.test", "role": "authenticated",
+                                "scope": "openid email", "exp": 2000000000, "iat": 1999996400,
+                                "aal": "aal1", "session_id": str(uuid4()), "email": "",
+                                "phone": "", "is_anonymous": False}}
 
             async def hook(payload):
                 raw = await conn.fetchval(
@@ -43,8 +46,9 @@ def test_grant_hook_issuance_revocation_membership_and_agent_suspension():
 
             assert (await hook(event))["claims"]["aud"] == "authenticated"
             dashboard = {**event, "authentication_method": "password",
-                         "claims": {"sub": str(user), "aud": "authenticated"}}
-            assert await hook(dashboard) == dashboard
+                         "claims": {key: value for key, value in event["claims"].items()
+                                    if key != "client_id"}}
+            assert await hook(dashboard) == {"claims": dashboard["claims"]}
             grant = await conn.fetchval(
                 "INSERT INTO public.mcp_oauth_grants(user_id,oauth_client_id,business_id,scopes,"
                 "status,expires_at,activated_at) VALUES($1,$2,$3,$4,'active',now()+interval '1 day',now()) "
@@ -53,7 +57,13 @@ def test_grant_hook_issuance_revocation_membership_and_agent_suspension():
             assert issued["aud"] == "https://mcp.example.test/mcp"
             assert issued["business_id"] == str(business)
             assert issued["kav_grant_id"] == str(grant)
-            assert set(issued["scope"].split()) == {"rfqs:read", "approvals:request", "mcp:invoke"}
+            for required in ("iss", "exp", "iat", "sub", "role", "aal", "session_id",
+                             "email", "phone", "is_anonymous", "client_id"):
+                assert issued[required] == event["claims"][required]
+            assert set(issued["scope"].split()) == {
+                "openid", "email", "rfqs:read", "approvals:request", "mcp:invoke"}
+            refreshed = {**event, "authentication_method": "token_refresh"}
+            assert (await hook(refreshed))["claims"]["kav_grant_id"] == str(grant)
             await conn.execute("UPDATE public.mcp_oauth_grants SET created_at=now()-interval '2 days',"
                                "expires_at=now()-interval '1 day' WHERE id=$1", grant)
             assert (await hook(event))["claims"]["aud"] == "authenticated"

@@ -70,10 +70,10 @@ begin
     -- Preserve dashboard tokens and all required Supabase claims unchanged.
     if jsonb_typeof(original) <> 'object' or client is null or client = ''
        or event->>'user_id' is distinct from original->>'sub' then
-        return event;
+        return jsonb_build_object('claims', original);
     end if;
     if event->>'authentication_method' not in ('oauth_provider/authorization_code', 'token_refresh') then
-        return event;
+        return jsonb_build_object('claims', original);
     end if;
     select g.id, g.business_id, g.agent_id, g.scopes into selected
       from public.mcp_oauth_grants g
@@ -105,29 +105,28 @@ begin
                       'negotiations:write','approvals:request']
                   else array[]::text[] end)::text[]));
     if selected.id is null then
-        return event;
+        return jsonb_build_object('claims', original);
     end if;
     select resource_audience into resource from public.mcp_oauth_settings where id=true;
     if resource is null then
-        return event;
+        return jsonb_build_object('claims', original);
     end if;
     original := original || jsonb_build_object(
         'aud', resource, 'business_id', selected.business_id,
-        'scope', array_to_string(selected.scopes, ' ') || ' mcp:invoke',
+        'scope', concat_ws(' ', nullif(original->>'scope', ''),
+                 array_to_string(selected.scopes, ' '), 'mcp:invoke'),
         'kav_grant_id', selected.id
     );
     if selected.agent_id is not null then
         original := original || jsonb_build_object('agent_id', selected.agent_id);
     end if;
-    return jsonb_set(event, '{claims}', original);
+    return jsonb_build_object('claims', original);
 exception when invalid_text_representation then
-    return event;
+    return jsonb_build_object('claims', original);
 end;
 $$;
 revoke all on function public.kavach_mcp_access_token_hook_v1(jsonb) from public, anon, authenticated, service_role;
 grant usage on schema public to supabase_auth_admin;
 grant execute on function public.kavach_mcp_access_token_hook_v1(jsonb) to supabase_auth_admin;
-grant select on public.mcp_oauth_clients, public.mcp_oauth_grants, public.mcp_oauth_settings,
-    public.business_memberships, public.agents to supabase_auth_admin;
 
 commit;

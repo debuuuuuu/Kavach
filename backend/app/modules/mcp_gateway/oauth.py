@@ -73,7 +73,12 @@ async def authenticate(request: Request) -> BusinessContext:
         scope_claim = claims.get("scope", "")
         if not isinstance(scope_claim, str):
             raise ValueError("Invalid scopes")
-        scopes = frozenset(Scope(item) for item in scope_claim.split())
+        oauth_scopes = {"openid", "email", "profile", "phone", "offline_access"}
+        tokens = scope_claim.split()
+        if any(item not in Scope._value2member_map_ and item not in oauth_scopes
+               for item in tokens):
+            raise ValueError("Unknown OAuth scope")
+        scopes = frozenset(Scope(item) for item in tokens if item in Scope._value2member_map_)
         agent_id = UUID(claims["agent_id"]) if claims.get("agent_id") else None
     except (jwt.InvalidTokenError, KeyError, ValueError, TypeError, AttributeError) as exc:
         raise ApiError(401, "INVALID_CREDENTIALS", "Invalid OAuth access token.") from exc
