@@ -228,7 +228,7 @@ sequenceDiagram
     participant SA as Supplier Agent
     participant Policy as Policy Engine
     actor Approver as Human Approver
-    database PG as PostgreSQL
+    participant PG as PostgreSQL
 
     Owner->>BA: Need 50 kg Grade A onions tomorrow under INR 2,000
     BA->>Disc: Discover produce suppliers in delivery region
